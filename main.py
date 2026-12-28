@@ -108,6 +108,23 @@ class BagAlertRecord(BaseModel):
     short_id: str
     message: str
     created_at: str
+    resolved: bool = False
+
+
+class BagSummaryAlert(BaseModel):
+    id: str
+    message: str
+    created_at: str
+    resolved: bool = False
+
+
+class BagSummaryResponse(BaseModel):
+    short_id: str
+    flight_no: str
+    status: BagStatus
+    photo_base64: Optional[str] = None
+    created_at: str
+    alerts: list[BagSummaryAlert] = Field(default_factory=list)
 
 
 class BagResponse(BaseModel):
@@ -125,6 +142,13 @@ class BagAlertResponse(BaseModel):
     success: bool
     short_id: str
     alert: BagAlertRecord
+    message: str
+
+
+class BagAlertResolveResponse(BaseModel):
+    success: bool
+    short_id: str
+    resolved_count: int
     message: str
 
 
@@ -328,6 +352,7 @@ def _save_alert_record(short_id: str, message: str) -> dict[str, Any]:
         "short_id": code,
         "message": message.strip(),
         "created_at": _now_iso(),
+        "resolved": False,
     }
     MOCK_ALERTS.setdefault(code, []).append(alert)
 
@@ -346,16 +371,70 @@ def _get_alerts_for_bag(short_id: str) -> list[dict[str, Any]]:
         try:
             res = (
                 supabase_client.table("alerts")
-                .select("id, short_id, message, created_at")
+                .select("id, short_id, message, created_at, resolved")
                 .eq("short_id", code)
                 .order("created_at", desc=True)
                 .execute()
             )
             if res.data is not None:
-                return list(res.data)
+                return [
+                    {**row, "resolved": bool(row.get("resolved", False))}
+                    for row in res.data
+                ]
         except Exception:
             pass
-    return list(MOCK_ALERTS.get(code, []))
+    return [
+        {**a, "resolved": bool(a.get("resolved", False))}
+        for a in MOCK_ALERTS.get(code, [])
+    ]
+
+
+def _resolve_alerts_for_bag(short_id: str) -> int:
+    code = _normalize_short_id(short_id)
+    resolved_count = 0
+
+    for alert in MOCK_ALERTS.get(code, []):
+        if not alert.get("resolved", False):
+            alert["resolved"] = True
+            resolved_count += 1
+
+    if USE_SUPABASE and supabase_client is not None:
+        try:
+            res = (
+                supabase_client.table("alerts")
+                .update({"resolved": True})
+                .eq("short_id", code)
+                .eq("resolved", False)
+                .execute()
+            )
+            if res.data is not None:
+                resolved_count = max(resolved_count, len(res.data))
+        except Exception as exc:
+            logger.warning("Không cập nhật được resolved trên Supabase (đã cập nhật bộ nhớ): %s", exc)
+
+    return resolved_count
+
+
+def _to_bag_summary(record: dict[str, Any]) -> BagSummaryResponse:
+    code = record["short_id"]
+    raw_alerts = _get_alerts_for_bag(code)
+    summary_alerts = [
+        BagSummaryAlert(
+            id=str(a["id"]),
+            message=str(a["message"]),
+            created_at=str(a["created_at"]),
+            resolved=bool(a.get("resolved", False)),
+        )
+        for a in raw_alerts
+    ]
+    return BagSummaryResponse(
+        short_id=code,
+        flight_no=record["flight_no"],
+        status=record["status"],
+        photo_base64=record.get("photo_base64"),
+        created_at=str(record["created_at"]),
+        alerts=summary_alerts,
+    )
 
 
 def _to_bag_response(record: dict[str, Any]) -> BagResponse:
@@ -529,10 +608,28 @@ def health_check() -> dict[str, Any]:
     }
 
 
-@app.get("/api/bags", response_model=list[BagResponse])
-def list_bags() -> list[BagResponse]:
-    """Lấy danh sách toàn bộ hành lý (phục vụ Admin Dashboard)."""
-    return [_to_bag_response(record) for record in _list_bag_records()]
+@app.get("/api/bags", response_model=list[BagSummaryResponse])
+def list_bags() -> list[BagSummaryResponse]:
+    """Lấy danh sách tổng quan hành lý (không kèm qr_base64 nặng) cho Admin Dashboard."""
+    return [_to_bag_summary(record) for record in _list_bag_records()]
+
+
+@app.patch("/api/bags/{short_id}/alerts/resolve", response_model=BagAlertResolveResponse)
+def resolve_bag_alerts(short_id: str) -> BagAlertResolveResponse:
+    """Admin: Đánh dấu đã xử lý toàn bộ cảnh báo đỏ của hành lý."""
+    record = _get_bag_record(short_id)
+    if not record:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Không tìm thấy hành lý với mã '{_normalize_short_id(short_id)}'.",
+        )
+    count = _resolve_alerts_for_bag(record["short_id"])
+    return BagAlertResolveResponse(
+        success=True,
+        short_id=record["short_id"],
+        resolved_count=count,
+        message="Đã đánh dấu xử lý cảnh báo hành lý thành công.",
+    )
 
 
 # ---------------------------------------------------------------------------
