@@ -18,7 +18,7 @@ from typing import Any, Literal, Optional
 import qrcode
 import uvicorn
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Header, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from PIL import Image
@@ -82,6 +82,18 @@ class ScanItemResponse(BaseModel):
     level: ScanLevel
     item_name: str
     reason: str
+    security_rule: str = ""
+    airline_note: str = ""
+    airline: str = "OTHER"
+    flight_type: str = "DOMESTIC"
+
+
+class AirlineRuleItem(BaseModel):
+    code: str
+    name: str
+    carry_on_summary: str
+    security_note: str
+    disclaimer: str
 
 
 class BagCreateRequest(BaseModel):
@@ -633,8 +645,105 @@ def _to_bag_response(record: dict[str, Any], include_contact_phone: bool = False
 
 
 # ---------------------------------------------------------------------------
+# Quy định hành lý tham khảo theo hãng bay Việt Nam (hạng Phổ thông tiêu chuẩn)
+# ---------------------------------------------------------------------------
+AIRLINE_DISCLAIMER = (
+    "Thông tin tham khảo theo hạng Phổ thông tiêu chuẩn — vui lòng đối chiếu lại trên vé và hướng dẫn của an ninh sân bay."
+)
+GENERAL_SECURITY_NOTE = (
+    "Quy định an ninh chung (CAAV): Pin sạc dự phòng chỉ mang xách tay, không ký gửi; vật sắc nhọn và chất dễ cháy bị cấm mang lên khoang hành khách."
+)
+
+AIRLINE_RULES: dict[str, dict[str, str]] = {
+    "VN": {
+        "code": "VN",
+        "name": "Vietnam Airlines",
+        "carry_on_summary": "Xách tay 10–12kg (tùy hạng vé), lưu ý kích thước chuẩn.",
+        "security_note": GENERAL_SECURITY_NOTE,
+        "disclaimer": AIRLINE_DISCLAIMER,
+    },
+    "VJ": {
+        "code": "VJ",
+        "name": "Vietjet Air",
+        "carry_on_summary": "Xách tay 7kg (56x36x23cm), thường kiểm tra chặt cân nặng và kích thước tại cửa lên tàu.",
+        "security_note": GENERAL_SECURITY_NOTE,
+        "disclaimer": AIRLINE_DISCLAIMER,
+    },
+    "QH": {
+        "code": "QH",
+        "name": "Bamboo Airways",
+        "carry_on_summary": "Xách tay 7kg (Phổ thông), pin sạc dự phòng bắt buộc để xách tay.",
+        "security_note": GENERAL_SECURITY_NOTE,
+        "disclaimer": AIRLINE_DISCLAIMER,
+    },
+    "VU": {
+        "code": "VU",
+        "name": "Vietravel Airlines",
+        "carry_on_summary": "Xách tay 7kg, chú ý quy định kích thước xách tay gọn nhẹ.",
+        "security_note": GENERAL_SECURITY_NOTE,
+        "disclaimer": AIRLINE_DISCLAIMER,
+    },
+    "OTHER": {
+        "code": "OTHER",
+        "name": "Hãng khác (Chung)",
+        "carry_on_summary": "Áp dụng quy định an ninh hàng không chung của Cục Hàng không Việt Nam (CAAV).",
+        "security_note": GENERAL_SECURITY_NOTE,
+        "disclaimer": AIRLINE_DISCLAIMER,
+    },
+}
+
+
+def _normalize_airline(airline: Optional[str]) -> str:
+    code = (airline or "OTHER").strip().upper()
+    return code if code in AIRLINE_RULES else "OTHER"
+
+
+def _normalize_flight_type(flight_type: Optional[str]) -> str:
+    ft = (flight_type or "DOMESTIC").strip().upper()
+    return ft if ft in ("DOMESTIC", "INTERNATIONAL") else "DOMESTIC"
+
+
+# ---------------------------------------------------------------------------
 # Logic Khâu 1: Quét đồ dùng AI (hoặc Mock theo tên file khi thiếu AI_API_KEY)
 # ---------------------------------------------------------------------------
+def _enrich_scan_result(
+    base: ScanItemResponse, airline_code: str, flight_type: str, filename: str = ""
+) -> ScanItemResponse:
+    """Tách rõ Quy định an ninh chung (CAAV) và Lưu ý riêng theo hãng/chặng."""
+    rule = AIRLINE_RULES.get(airline_code, AIRLINE_RULES["OTHER"])
+    security_rule = base.reason.strip()
+
+    note_parts = [f"{rule['name']}: {rule['carry_on_summary']}"]
+    norm_context = _normalize_text(f"{filename} {base.item_name} {base.reason}")
+    is_battery_or_elec = any(
+        kw in norm_context for kw in ("pin", "lithium", "sac", "powerbank", "du phong", "du_phong", "dien tu")
+    )
+
+    if flight_type == "INTERNATIONAL":
+        note_parts.append(
+            "Chặng Quốc tế: Chất lỏng/mỹ phẩm xách tay tối đa 100ml/chai (tổng <= 1L đựng trong túi zip trong suốt)."
+        )
+        if is_battery_or_elec:
+            note_parts.append(
+                "Pin sạc dự phòng 100Wh–160Wh cần hãng bay chấp thuận trước và bắt buộc để hành lý xách tay."
+            )
+    else:
+        note_parts.append("Chặng Nội địa (tham khảo hạng Phổ thông tiêu chuẩn).")
+
+    airline_note = " ".join(note_parts)
+    combined_reason = f"Quy định an ninh chung: {security_rule}\nLưu ý hãng & chặng: {airline_note}"
+
+    return ScanItemResponse(
+        level=base.level,
+        item_name=base.item_name,
+        reason=combined_reason,
+        security_rule=security_rule,
+        airline_note=airline_note,
+        airline=airline_code,
+        flight_type=flight_type,
+    )
+
+
 def _mock_scan_by_filename(filename: str) -> ScanItemResponse:
     norm = _normalize_text(filename or "")
 
@@ -657,6 +766,14 @@ def _mock_scan_by_filename(filename: str) -> ScanItemResponse:
             level="YELLOW",
             item_name="Pin sạc dự phòng / Pin Lithium",
             reason="Không được để trong hành lý ký gửi. Chỉ mang theo hành lý xách tay nếu dung lượng không vượt quá 100Wh và cần nhân viên kiểm tra thông số.",
+        )
+
+    liquid_keywords = ("nuoc", "my_pham", "my-pham", "sua_tam", "dau_goi", "kem", "xit", "chai", "liquid")
+    if any(kw in norm for kw in liquid_keywords):
+        return ScanItemResponse(
+            level="YELLOW",
+            item_name="Chất lỏng / Mỹ phẩm",
+            reason="Cần đóng gói kín, tránh rò rỉ. Với chặng Quốc tế bắt buộc mỗi chai <= 100ml (tổng <= 1L trong túi zip trong suốt) nếu mang xách tay.",
         )
 
     if "sac" in norm:
@@ -874,18 +991,32 @@ def update_flight_status(
     )
 
 
+@app.get("/api/airlines", response_model=list[AirlineRuleItem])
+def list_airlines() -> list[AirlineRuleItem]:
+    """Trả về danh sách hãng bay kèm tóm tắt quy định hành lý xách tay tham khảo."""
+    return [AirlineRuleItem(**rule) for rule in AIRLINE_RULES.values()]
+
+
 # ---------------------------------------------------------------------------
 # 5 Endpoints chuẩn theo GEMINI.md
 # ---------------------------------------------------------------------------
 @app.post("/api/scan-item", response_model=ScanItemResponse)
-async def scan_item(file: UploadFile = File(...)) -> ScanItemResponse:
-    """Khâu 1: Quét ảnh đồ dùng và phân loại GREEN / YELLOW / RED."""
+async def scan_item(
+    file: UploadFile = File(...),
+    airline: Optional[str] = Form(default="OTHER"),
+    flight_type: Optional[str] = Form(default="DOMESTIC"),
+) -> ScanItemResponse:
+    """Khâu 1: Quét ảnh đồ dùng, tách rõ quy định an ninh chung và lưu ý theo hãng/chặng."""
     image_bytes = await file.read()
+    airline_code = _normalize_airline(airline)
+    norm_flight_type = _normalize_flight_type(flight_type)
 
     if not AI_API_KEY:
-        return _mock_scan_by_filename(file.filename or "")
+        base_result = _mock_scan_by_filename(file.filename or "")
+    else:
+        base_result = _call_ai_vision_scan(image_bytes, file.content_type or "image/jpeg")
 
-    return _call_ai_vision_scan(image_bytes, file.content_type or "image/jpeg")
+    return _enrich_scan_result(base_result, airline_code, norm_flight_type, file.filename or "")
 
 
 @app.post("/api/bags", response_model=BagResponse, status_code=201)

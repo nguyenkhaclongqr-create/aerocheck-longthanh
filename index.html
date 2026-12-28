@@ -515,6 +515,105 @@
       line-height: 1.55;
     }
 
+    /* Bộ chọn hãng bay & chặng bay tối ưu cho mobile 360px+ */
+    .airline-panel {
+      margin-bottom: 12px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border);
+    }
+
+    .airline-controls {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .airline-select {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-strong);
+      background-color: #FFFFFF;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .airline-select:focus {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(11, 60, 109, 0.14);
+    }
+
+    .flight-toggle {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border);
+    }
+
+    .flight-toggle-btn {
+      min-height: 40px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease), color 140ms var(--ease);
+    }
+
+    .flight-toggle-btn.active {
+      background-color: var(--brand);
+      color: #FFFFFF;
+      box-shadow: 0 1px 4px rgba(11, 60, 109, 0.22);
+    }
+
+    .airline-summary-text {
+      margin: 8px 0 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--brand);
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .airline-disclaimer {
+      margin: 4px 0 0;
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .scan-rule-block {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background-color: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(15, 23, 42, 0.1);
+    }
+
+    .scan-rule-heading {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-secondary);
+      margin-bottom: 3px;
+    }
+
     /* Hướng dẫn 3 mức màu nhỏ gọn */
     .legend-grid {
       display: grid;
@@ -941,6 +1040,30 @@
         </div>
 
         <div class="card" id="scanUploadCard">
+          <!-- Bộ chọn Hãng bay & Chặng bay (tối ưu cho điện thoại nhỏ) -->
+          <div class="airline-panel" role="region" aria-label="Chọn hãng bay và chặng bay">
+            <div class="airline-controls">
+              <select id="airlineSelect" class="airline-select" aria-label="Chọn hãng bay">
+                <option value="VN">Vietnam Airlines</option>
+                <option value="VJ">Vietjet Air</option>
+                <option value="QH">Bamboo Airways</option>
+                <option value="VU">Vietravel Airlines</option>
+                <option value="OTHER" selected>Hãng khác (Chung)</option>
+              </select>
+
+              <div class="flight-toggle" role="group" aria-label="Chọn chặng bay">
+                <button type="button" id="flightDomesticBtn" class="flight-toggle-btn active" data-flight-type="DOMESTIC">Nội địa</button>
+                <button type="button" id="flightInternationalBtn" class="flight-toggle-btn" data-flight-type="INTERNATIONAL">Quốc tế</button>
+              </div>
+            </div>
+            <p id="airlineSummaryText" class="airline-summary-text">
+              Áp dụng quy định an ninh hàng không chung của Cục Hàng không Việt Nam (CAAV).
+            </p>
+            <p class="airline-disclaimer">
+              Tham khảo theo hạng Phổ thông — vui lòng đối chiếu lại trên vé và an ninh sân bay.
+            </p>
+          </div>
+
           <input
             type="file"
             id="scanFileInput"
@@ -983,7 +1106,17 @@
         <div id="scanResultCard" class="scan-result-card hidden" role="region" aria-live="polite">
           <div id="scanBadge" class="scan-badge"></div>
           <h3 id="scanItemName" class="scan-item-name"></h3>
-          <p id="scanReason" class="scan-reason"></p>
+          <div class="scan-rule-block">
+            <div class="scan-rule-heading">Quy định an ninh chung (CAAV)</div>
+            <p id="scanSecurityRule" class="scan-reason"></p>
+          </div>
+          <div id="scanAirlineBlock" class="scan-rule-block">
+            <div class="scan-rule-heading">Lưu ý theo hãng bay &amp; chặng</div>
+            <p id="scanAirlineNote" class="scan-reason" style="font-size:14px;"></p>
+          </div>
+          <p class="airline-disclaimer" style="margin-top:8px;">
+            Thông tin tham khảo theo hạng Phổ thông tiêu chuẩn — vui lòng đối chiếu lại trên vé và hướng dẫn của an ninh sân bay.
+          </p>
         </div>
 
         <button type="button" id="scanRetryBtn" class="btn btn-primary hidden">
@@ -1469,8 +1602,39 @@
       });
 
       // ---------------------------------------------------------------------
-      // TAB 1: QUÉT ĐỒ (AI TẠI NHÀ)
+      // TAB 1: QUÉT ĐỒ (AI TẠI NHÀ + CHỌN HÃNG BAY & CHẶNG BAY)
       // ---------------------------------------------------------------------
+      const SCAN_PREFS_KEY = "aerocheck_scan_prefs";
+      const AIRLINE_DEFAULTS = {
+        VN: {
+          name: "Vietnam Airlines",
+          carry_on_summary: "Xách tay 10–12kg (tùy hạng vé), lưu ý kích thước chuẩn."
+        },
+        VJ: {
+          name: "Vietjet Air",
+          carry_on_summary: "Xách tay 7kg (56x36x23cm), kiểm tra chặt cân nặng & kích thước."
+        },
+        QH: {
+          name: "Bamboo Airways",
+          carry_on_summary: "Xách tay 7kg (Phổ thông), pin sạc dự phòng bắt buộc xách tay."
+        },
+        VU: {
+          name: "Vietravel Airlines",
+          carry_on_summary: "Xách tay 7kg, chú ý kích thước hành lý gọn nhẹ."
+        },
+        OTHER: {
+          name: "Hãng khác (Chung)",
+          carry_on_summary: "Áp dụng quy định an ninh hàng không chung của Cục Hàng không Việt Nam (CAAV)."
+        }
+      };
+
+      const airlineSelect = $("airlineSelect");
+      const flightDomesticBtn = $("flightDomesticBtn");
+      const flightInternationalBtn = $("flightInternationalBtn");
+      const airlineSummaryText = $("airlineSummaryText");
+      let selectedAirline = "OTHER";
+      let selectedFlightType = "DOMESTIC";
+
       const scanFileInput = $("scanFileInput");
       const scanUploadCard = $("scanUploadCard");
       const scanPreviewWrap = $("scanPreviewWrap");
@@ -1480,8 +1644,89 @@
       const scanResultCard = $("scanResultCard");
       const scanBadge = $("scanBadge");
       const scanItemName = $("scanItemName");
-      const scanReason = $("scanReason");
+      const scanSecurityRule = $("scanSecurityRule");
+      const scanAirlineBlock = $("scanAirlineBlock");
+      const scanAirlineNote = $("scanAirlineNote");
       const scanRetryBtn = $("scanRetryBtn");
+
+      function loadScanPrefs() {
+        try {
+          const raw = localStorage.getItem(SCAN_PREFS_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && AIRLINE_DEFAULTS[parsed.airline]) {
+            selectedAirline = parsed.airline;
+          }
+          if (parsed && (parsed.flight_type === "DOMESTIC" || parsed.flight_type === "INTERNATIONAL")) {
+            selectedFlightType = parsed.flight_type;
+          }
+        } catch {
+          // Bỏ qua nếu localStorage không khả dụng
+        }
+      }
+
+      function saveScanPrefs() {
+        try {
+          localStorage.setItem(
+            SCAN_PREFS_KEY,
+            JSON.stringify({ airline: selectedAirline, flight_type: selectedFlightType })
+          );
+        } catch {
+          // Bỏ qua lỗi bộ nhớ
+        }
+      }
+
+      function updateAirlineSummaryUI() {
+        const rule = AIRLINE_DEFAULTS[selectedAirline] || AIRLINE_DEFAULTS.OTHER;
+        airlineSelect.value = selectedAirline;
+        flightDomesticBtn.classList.toggle("active", selectedFlightType === "DOMESTIC");
+        flightInternationalBtn.classList.toggle("active", selectedFlightType === "INTERNATIONAL");
+
+        const intlHint =
+          selectedFlightType === "INTERNATIONAL"
+            ? " Quốc tế: chất lỏng ≤ 100ml/chai (tổng ≤ 1L)."
+            : "";
+        airlineSummaryText.textContent = `${rule.carry_on_summary}${intlHint}`;
+      }
+
+      airlineSelect.addEventListener("change", () => {
+        const val = String(airlineSelect.value || "OTHER").toUpperCase();
+        selectedAirline = AIRLINE_DEFAULTS[val] ? val : "OTHER";
+        saveScanPrefs();
+        updateAirlineSummaryUI();
+      });
+
+      [flightDomesticBtn, flightInternationalBtn].forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedFlightType = btn.dataset.flightType === "INTERNATIONAL" ? "INTERNATIONAL" : "DOMESTIC";
+          saveScanPrefs();
+          updateAirlineSummaryUI();
+        });
+      });
+
+      async function syncAirlinesFromApi() {
+        try {
+          const res = await fetch(`${API_BASE}/api/airlines`);
+          if (!res.ok) return;
+          const list = await res.json();
+          if (!Array.isArray(list)) return;
+          list.forEach((item) => {
+            if (item && item.code && item.carry_on_summary) {
+              AIRLINE_DEFAULTS[item.code] = {
+                name: item.name || item.code,
+                carry_on_summary: item.carry_on_summary
+              };
+            }
+          });
+          updateAirlineSummaryUI();
+        } catch {
+          // Giữ dữ liệu mặc định khi offline
+        }
+      }
+
+      loadScanPrefs();
+      updateAirlineSummaryUI();
+      syncAirlinesFromApi();
 
       function resetScanTab() {
         scanFileInput.value = "";
@@ -1499,7 +1744,16 @@
         scanResultCard.className = "scan-result-card level-" + level;
         scanBadge.textContent = meta.label;
         scanItemName.textContent = data.item_name || "Vật phẩm cần kiểm tra";
-        scanReason.textContent = data.reason || "Vui lòng xuất trình để nhân viên an ninh xác minh.";
+        scanSecurityRule.textContent =
+          data.security_rule || data.reason || "Vui lòng xuất trình để nhân viên an ninh xác minh.";
+
+        const airlineNote = data.airline_note || "";
+        if (airlineNote) {
+          scanAirlineNote.textContent = airlineNote;
+          scanAirlineBlock.classList.remove("hidden");
+        } else {
+          scanAirlineBlock.classList.add("hidden");
+        }
 
         scanResultCard.classList.remove("hidden");
         scanRetryBtn.classList.remove("hidden");
@@ -1530,6 +1784,8 @@
         try {
           const formData = new FormData();
           formData.append("file", file);
+          formData.append("airline", selectedAirline);
+          formData.append("flight_type", selectedFlightType);
 
           const response = await fetch(`${API_BASE}/api/scan-item`, {
             method: "POST",
@@ -1544,10 +1800,16 @@
           renderScanResult(result);
         } catch {
           // Không đoán bừa khi mất mạng: mặc định cảnh báo YELLOW an toàn
+          const fallbackRule = AIRLINE_DEFAULTS[selectedAirline] || AIRLINE_DEFAULTS.OTHER;
+          const intlNote =
+            selectedFlightType === "INTERNATIONAL"
+              ? " Chặng Quốc tế: chất lỏng ≤ 100ml/chai (tổng ≤ 1L)."
+              : "";
           renderScanResult({
             level: "YELLOW",
             item_name: "Chưa kết nối được máy chủ AI",
-            reason: "Hiện không thể phân tích trực tuyến. Để an toàn, vui lòng giữ món đồ riêng và hỏi nhân viên an ninh tại sân bay."
+            security_rule: "Hiện không thể phân tích trực tuyến. Để an toàn, vui lòng giữ món đồ riêng và hỏi nhân viên an ninh tại sân bay.",
+            airline_note: `${fallbackRule.name}: ${fallbackRule.carry_on_summary}${intlNote}`
           });
           showToast(
             navigator.onLine
