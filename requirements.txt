@@ -1,0 +1,6 @@
+fastapi==0.141.1
+uvicorn==0.53.0
+supabase==2.34.3
+python-multipart==0.0.32
+qrcode[pil]==8.2
+pillow==12.3.0

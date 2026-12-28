@@ -1,0 +1,591 @@
+import base64
+import io
+import json
+import logging
+import os
+import random
+import unicodedata
+import urllib.error
+import urllib.request
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Literal, Optional
+
+import qrcode
+import uvicorn
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from PIL import Image
+from pydantic import BaseModel, Field
+
+# ---------------------------------------------------------------------------
+# Logging & cấu hình môi trường (tự đọc .env bằng stdlib, không cần thêm lib)
+# ---------------------------------------------------------------------------
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+logger = logging.getLogger("aerocheck")
+
+
+def _load_dotenv_file(env_path: Path) -> None:
+    """Đọc file .env nếu tồn tại và nạp vào os.environ (không ghi đè biến đã có)."""
+    if not env_path.is_file():
+        return
+    try:
+        for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            value = value.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = value
+    except Exception as exc:
+        logger.warning("Không thể đọc file .env: %s", exc)
+
+
+_load_dotenv_file(Path(__file__).resolve().parent / ".env")
+
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip()
+SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "").strip()
+AI_API_KEY = os.environ.get("AI_API_KEY", "").strip()
+
+# ---------------------------------------------------------------------------
+# Khởi tạo kết nối Supabase an toàn (Fallback Mode nếu thiếu key)
+# ---------------------------------------------------------------------------
+supabase_client: Any = None
+USE_SUPABASE = False
+
+if SUPABASE_URL and SUPABASE_KEY:
+    try:
+        from supabase import create_client
+
+        supabase_client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        USE_SUPABASE = True
+        logger.info("Đã kết nối Supabase thành công.")
+    except Exception as exc:
+        logger.warning(
+            "Không thể khởi tạo Supabase (%s). Tự động chuyển sang chế độ Demo (in-memory).",
+            exc,
+        )
+else:
+    logger.info(
+        "Thiếu SUPABASE_URL/SUPABASE_KEY hoặc chưa có file .env. Chạy chế độ Demo (in-memory)."
+    )
+
+# ---------------------------------------------------------------------------
+# Hằng số & Pydantic Schemas (tuân thủ tuyệt đối GEMINI.md)
+# ---------------------------------------------------------------------------
+BagStatus = Literal["CHECKED_IN", "SCREENING", "CAROUSEL", "DELIVERED"]
+ScanLevel = Literal["GREEN", "YELLOW", "RED"]
+
+MAX_PHOTO_BYTES = 200 * 1024  # 200KB
+
+
+class ScanItemResponse(BaseModel):
+    level: ScanLevel
+    item_name: str
+    reason: str
+
+
+class BagCreateRequest(BaseModel):
+    flight_no: str = Field(..., min_length=1, max_length=32)
+    photo_base64: Optional[str] = None
+
+
+class BagStatusUpdateRequest(BaseModel):
+    status: BagStatus
+
+
+class BagAlertRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=500)
+
+
+class BagAlertRecord(BaseModel):
+    id: str
+    short_id: str
+    message: str
+    created_at: str
+
+
+class BagResponse(BaseModel):
+    id: str
+    short_id: str
+    flight_no: str
+    status: BagStatus
+    photo_base64: Optional[str] = None
+    created_at: str
+    qr_base64: str
+    alerts: list[BagAlertRecord] = Field(default_factory=list)
+
+
+class BagAlertResponse(BaseModel):
+    success: bool
+    short_id: str
+    alert: BagAlertRecord
+    message: str
+
+
+# ---------------------------------------------------------------------------
+# Dữ liệu mẫu In-Memory (Fallback/Demo Mode - luôn có sẵn 3 vali mẫu)
+# ---------------------------------------------------------------------------
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+MOCK_BAGS: dict[str, dict[str, Any]] = {
+    "LT-8892": {
+        "id": "11111111-1111-4111-8111-111111118892",
+        "short_id": "LT-8892",
+        "flight_no": "VN-214",
+        "status": "CHECKED_IN",
+        "photo_base64": None,
+        "created_at": "2026-12-28T01:30:00+00:00",
+    },
+    "LT-1024": {
+        "id": "22222222-2222-4222-8222-222222221024",
+        "short_id": "LT-1024",
+        "flight_no": "VJ-156",
+        "status": "SCREENING",
+        "photo_base64": None,
+        "created_at": "2026-12-28T01:45:00+00:00",
+    },
+    "LT-5501": {
+        "id": "33333333-3333-4333-8333-333333335501",
+        "short_id": "LT-5501",
+        "flight_no": "QH-282",
+        "status": "CAROUSEL",
+        "photo_base64": None,
+        "created_at": "2026-12-28T02:00:00+00:00",
+    },
+}
+
+MOCK_ALERTS: dict[str, list[dict[str, Any]]] = {}
+
+
+# ---------------------------------------------------------------------------
+# Hàm tiện ích: QR Code (in-memory), nén ảnh JPEG <= 200KB, chuẩn hóa văn bản
+# ---------------------------------------------------------------------------
+def generate_qr_base64(short_id: str) -> str:
+    """Tạo mã QR chỉ chứa short_id (không lưu file ra ổ cứng), trả data URI PNG."""
+    qr = qrcode.QRCode(
+        version=1,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=8,
+        border=2,
+    )
+    qr.add_data(short_id)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="#0F172A", back_color="#FFFFFF")
+
+    buffer = io.BytesIO()
+    img.save(buffer, format="PNG")
+    encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+    return f"data:image/png;base64,{encoded}"
+
+
+def compress_photo_base64_if_needed(photo_base64: Optional[str]) -> Optional[str]:
+    """Đảm bảo ảnh vali dạng JPEG nén <= 200KB nếu nhận được dữ liệu ảnh base64 lớn."""
+    if not photo_base64 or not photo_base64.strip():
+        return None
+
+    raw = photo_base64.strip()
+    b64_payload = raw.split(",", 1)[1] if "," in raw and raw.startswith("data:") else raw
+
+    try:
+        img_bytes = base64.b64decode(b64_payload, validate=False)
+    except Exception:
+        return raw
+
+    if len(img_bytes) <= MAX_PHOTO_BYTES:
+        return raw
+
+    try:
+        with Image.open(io.BytesIO(img_bytes)) as img:
+            if img.mode in ("RGBA", "P", "LA"):
+                img = img.convert("RGB")
+            elif img.mode != "RGB":
+                img = img.convert("RGB")
+
+            quality = 80
+            while True:
+                out = io.BytesIO()
+                img.save(out, format="JPEG", quality=quality, optimize=True)
+                data = out.getvalue()
+                if len(data) <= MAX_PHOTO_BYTES or (quality <= 25 and max(img.size) <= 480):
+                    encoded = base64.b64encode(data).decode("ascii")
+                    return f"data:image/jpeg;base64,{encoded}"
+                if quality > 30:
+                    quality -= 15
+                else:
+                    new_w = max(320, int(img.width * 0.75))
+                    new_h = max(320, int(img.height * 0.75))
+                    img = img.resize((new_w, new_h), Image.Resampling.LANCZOS)
+    except Exception:
+        return raw
+
+
+def _normalize_text(text: str) -> str:
+    """Bỏ dấu tiếng Việt và chuyển chữ thường để so khớp tên file linh hoạt."""
+    replaced = text.replace("đ", "d").replace("Đ", "D")
+    normalized = unicodedata.normalize("NFD", replaced)
+    stripped = "".join(ch for ch in normalized if unicodedata.category(ch) != "Mn")
+    return stripped.lower()
+
+
+def _normalize_short_id(short_id: str) -> str:
+    return short_id.strip().upper()
+
+
+# ---------------------------------------------------------------------------
+# Tầng truy xuất dữ liệu (Supabase hoặc In-Memory Fallback)
+# ---------------------------------------------------------------------------
+def _bag_exists(short_id: str) -> bool:
+    if USE_SUPABASE and supabase_client is not None:
+        res = (
+            supabase_client.table("bags")
+            .select("short_id")
+            .eq("short_id", short_id)
+            .limit(1)
+            .execute()
+        )
+        return bool(res.data)
+    return short_id in MOCK_BAGS
+
+
+def _generate_unique_short_id() -> str:
+    for _ in range(100):
+        candidate = f"LT-{random.randint(1000, 9999)}"
+        if not _bag_exists(candidate):
+            return candidate
+    raise HTTPException(status_code=500, detail="Không thể sinh mã hành lý mới.")
+
+
+def _get_bag_record(short_id: str) -> Optional[dict[str, Any]]:
+    code = _normalize_short_id(short_id)
+    if USE_SUPABASE and supabase_client is not None:
+        res = (
+            supabase_client.table("bags")
+            .select("id, short_id, flight_no, status, photo_base64, created_at")
+            .eq("short_id", code)
+            .limit(1)
+            .execute()
+        )
+        if res.data:
+            return res.data[0]
+        return None
+    return MOCK_BAGS.get(code)
+
+
+def _list_bag_records() -> list[dict[str, Any]]:
+    if USE_SUPABASE and supabase_client is not None:
+        res = (
+            supabase_client.table("bags")
+            .select("id, short_id, flight_no, status, photo_base64, created_at")
+            .order("created_at", desc=True)
+            .execute()
+        )
+        return list(res.data or [])
+    return sorted(MOCK_BAGS.values(), key=lambda b: b["created_at"], reverse=True)
+
+
+def _insert_bag_record(record: dict[str, Any]) -> dict[str, Any]:
+    if USE_SUPABASE and supabase_client is not None:
+        res = supabase_client.table("bags").insert(record).execute()
+        if res.data:
+            return res.data[0]
+        return record
+    MOCK_BAGS[record["short_id"]] = record
+    return record
+
+
+def _update_bag_status_record(short_id: str, new_status: BagStatus) -> Optional[dict[str, Any]]:
+    code = _normalize_short_id(short_id)
+    if USE_SUPABASE and supabase_client is not None:
+        res = (
+            supabase_client.table("bags")
+            .update({"status": new_status})
+            .eq("short_id", code)
+            .execute()
+        )
+        if res.data:
+            return res.data[0]
+        return None
+
+    bag = MOCK_BAGS.get(code)
+    if not bag:
+        return None
+    bag["status"] = new_status
+    return bag
+
+
+def _save_alert_record(short_id: str, message: str) -> dict[str, Any]:
+    code = _normalize_short_id(short_id)
+    alert = {
+        "id": str(uuid.uuid4()),
+        "short_id": code,
+        "message": message.strip(),
+        "created_at": _now_iso(),
+    }
+    MOCK_ALERTS.setdefault(code, []).append(alert)
+
+    if USE_SUPABASE and supabase_client is not None:
+        try:
+            supabase_client.table("alerts").insert(alert).execute()
+        except Exception as exc:
+            logger.warning("Không ghi được bảng alerts trên Supabase (đã lưu bộ nhớ): %s", exc)
+
+    return alert
+
+
+def _get_alerts_for_bag(short_id: str) -> list[dict[str, Any]]:
+    code = _normalize_short_id(short_id)
+    if USE_SUPABASE and supabase_client is not None:
+        try:
+            res = (
+                supabase_client.table("alerts")
+                .select("id, short_id, message, created_at")
+                .eq("short_id", code)
+                .order("created_at", desc=True)
+                .execute()
+            )
+            if res.data is not None:
+                return list(res.data)
+        except Exception:
+            pass
+    return list(MOCK_ALERTS.get(code, []))
+
+
+def _to_bag_response(record: dict[str, Any]) -> BagResponse:
+    code = record["short_id"]
+    alerts = [BagAlertRecord(**a) for a in _get_alerts_for_bag(code)]
+    return BagResponse(
+        id=str(record["id"]),
+        short_id=code,
+        flight_no=record["flight_no"],
+        status=record["status"],
+        photo_base64=record.get("photo_base64"),
+        created_at=str(record["created_at"]),
+        qr_base64=generate_qr_base64(code),
+        alerts=alerts,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Logic Khâu 1: Quét đồ dùng AI (hoặc Mock theo tên file khi thiếu AI_API_KEY)
+# ---------------------------------------------------------------------------
+def _mock_scan_by_filename(filename: str) -> ScanItemResponse:
+    norm = _normalize_text(filename or "")
+
+    red_keywords = ("dao", "xang", "keo", "sung", "bat_lua", "bat-lua", "batlua", "chat_no")
+    if any(kw in norm for kw in red_keywords):
+        if "xang" in norm or "bat" in norm or "chat_no" in norm:
+            return ScanItemResponse(
+                level="RED",
+                item_name="Chất dễ cháy / Xăng dầu",
+                reason="Vật phẩm dễ cháy nổ bị cấm tuyệt đối mang theo cả hành lý xách tay lẫn ký gửi.",
+            )
+        return ScanItemResponse(
+            level="RED",
+            item_name="Vật sắc nhọn / Dao kéo",
+            reason="Dao và vật sắc nhọn không được phép mang lên khoang hành khách; cần bỏ lại hoặc khai báo ký gửi đúng quy định.",
+        )
+
+    if "pin" in norm or "du_phong" in norm or "du-phong" in norm or "powerbank" in norm:
+        return ScanItemResponse(
+            level="YELLOW",
+            item_name="Pin sạc dự phòng / Pin Lithium",
+            reason="Không được để trong hành lý ký gửi. Chỉ mang theo hành lý xách tay nếu dung lượng không vượt quá 100Wh và cần nhân viên kiểm tra thông số.",
+        )
+
+    if "sac" in norm:
+        return ScanItemResponse(
+            level="GREEN",
+            item_name="Củ sạc / Cáp sạc thông thường",
+            reason="Phụ kiện sạc không chứa pin lithium được phép mang theo hành lý xách tay và ký gửi.",
+        )
+
+    return ScanItemResponse(
+        level="YELLOW",
+        item_name="Vật phẩm cần xác minh",
+        reason="Chưa thể nhận diện chắc chắn từ ảnh tải lên. Vui lòng xuất trình để nhân viên an ninh kiểm tra trực tiếp.",
+    )
+
+
+def _call_ai_vision_scan(image_bytes: bytes, content_type: str) -> ScanItemResponse:
+    """Gọi Gemini API (nếu có AI_API_KEY). Mọi lỗi hoặc ảnh mờ đều trả về YELLOW an toàn."""
+    fallback = ScanItemResponse(
+        level="YELLOW",
+        item_name="Vật phẩm cần kiểm tra thủ công",
+        reason="Ảnh chưa đủ rõ hoặc hệ thống AI không thể xác minh chắc chắn. Vui lòng kiểm tra tay tại quầy an ninh.",
+    )
+
+    if not image_bytes:
+        return fallback
+
+    mime_type = content_type if content_type and content_type.startswith("image/") else "image/jpeg"
+    b64_image = base64.b64encode(image_bytes).decode("ascii")
+
+    prompt = (
+        "Bạn là chuyên viên an ninh hàng không sân bay quốc tế Long Thành. "
+        "Hãy phân tích ảnh đồ dùng hành khách và trả về DUY NHẤT JSON hợp lệ với 3 trường: "
+        '{"level": "GREEN"|"YELLOW"|"RED", "item_name": "<tên đồ dùng tiếng Việt ngắn gọn>", '
+        '"reason": "<lý do tiếng Việt ngắn gọn, tự nhiên>"}. '
+        "Quy tắc bắt buộc: GREEN = được phép mang; YELLOW = có điều kiện/cần kiểm tra tay (VD pin dự phòng, chất lỏng, ảnh mờ không chắc chắn); "
+        "RED = vật phẩm cấm (dao, xăng, chất cháy nổ, vũ khí). "
+        "Nếu ảnh mờ hoặc không chắc chắn, BẮT BUỘC trả level = YELLOW, tuyệt đối không đoán bừa."
+    )
+
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": prompt},
+                    {"inline_data": {"mime_type": mime_type, "data": b64_image}},
+                ]
+            }
+        ],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1},
+    }
+
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"gemini-2.0-flash:generateContent?key={AI_API_KEY}"
+    )
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        text = body["candidates"][0]["content"]["parts"][0]["text"]
+        parsed = json.loads(text)
+        level = str(parsed.get("level", "YELLOW")).upper()
+        if level not in ("GREEN", "YELLOW", "RED"):
+            level = "YELLOW"
+        item_name = str(parsed.get("item_name") or "Vật phẩm chưa xác định").strip()
+        reason = str(parsed.get("reason") or fallback.reason).strip()
+        return ScanItemResponse(level=level, item_name=item_name, reason=reason)
+    except (urllib.error.URLError, KeyError, IndexError, ValueError, Exception) as exc:
+        logger.warning("AI scan thất bại (%s), trả về YELLOW an toàn.", exc)
+        return fallback
+
+
+# ---------------------------------------------------------------------------
+# Khởi tạo FastAPI App & CORS
+# ---------------------------------------------------------------------------
+app = FastAPI(
+    title="AeroCheck Long Thành API",
+    description="Backend MVP hỗ trợ kiểm tra đồ dùng và theo dõi hành lý sân bay Long Thành.",
+    version="1.0.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/")
+def health_check() -> dict[str, Any]:
+    return {
+        "service": "AeroCheck Long Thành API",
+        "mode": "supabase" if USE_SUPABASE else "demo_in_memory",
+        "ai_mode": "live" if AI_API_KEY else "mock",
+    }
+
+
+@app.get("/api/bags", response_model=list[BagResponse])
+def list_bags() -> list[BagResponse]:
+    """Lấy danh sách toàn bộ hành lý (phục vụ Admin Dashboard)."""
+    return [_to_bag_response(record) for record in _list_bag_records()]
+
+
+# ---------------------------------------------------------------------------
+# 5 Endpoints chuẩn theo GEMINI.md
+# ---------------------------------------------------------------------------
+@app.post("/api/scan-item", response_model=ScanItemResponse)
+async def scan_item(file: UploadFile = File(...)) -> ScanItemResponse:
+    """Khâu 1: Quét ảnh đồ dùng và phân loại GREEN / YELLOW / RED."""
+    image_bytes = await file.read()
+
+    if not AI_API_KEY:
+        return _mock_scan_by_filename(file.filename or "")
+
+    return _call_ai_vision_scan(image_bytes, file.content_type or "image/jpeg")
+
+
+@app.post("/api/bags", response_model=BagResponse, status_code=201)
+def create_bag(payload: BagCreateRequest) -> BagResponse:
+    """Khâu 2: Đăng ký hành lý mới, sinh short_id không trùng và mã QR in-memory."""
+    flight_no = payload.flight_no.strip().upper()
+    if not flight_no:
+        raise HTTPException(status_code=422, detail="Mã chuyến bay không được để trống.")
+
+    short_id = _generate_unique_short_id()
+    compressed_photo = compress_photo_base64_if_needed(payload.photo_base64)
+
+    record = {
+        "id": str(uuid.uuid4()),
+        "short_id": short_id,
+        "flight_no": flight_no,
+        "status": "CHECKED_IN",
+        "photo_base64": compressed_photo,
+        "created_at": _now_iso(),
+    }
+    saved = _insert_bag_record(record)
+    return _to_bag_response(saved)
+
+
+@app.get("/api/bags/{short_id}", response_model=BagResponse)
+def get_bag(short_id: str) -> BagResponse:
+    """Khâu 3: Tra cứu thông tin, trạng thái và mã QR của hành lý theo short_id."""
+    record = _get_bag_record(short_id)
+    if not record:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Không tìm thấy hành lý với mã '{_normalize_short_id(short_id)}'.",
+        )
+    return _to_bag_response(record)
+
+
+@app.patch("/api/bags/{short_id}/status", response_model=BagResponse)
+def update_bag_status(short_id: str, payload: BagStatusUpdateRequest) -> BagResponse:
+    """Admin: Cập nhật trạng thái chặng hành lý (4 chặng cố định)."""
+    updated = _update_bag_status_record(short_id, payload.status)
+    if not updated:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Không tìm thấy hành lý với mã '{_normalize_short_id(short_id)}'.",
+        )
+    return _to_bag_response(updated)
+
+
+@app.post("/api/bags/{short_id}/alert", response_model=BagAlertResponse)
+def create_bag_alert(short_id: str, payload: BagAlertRequest) -> BagAlertResponse:
+    """Khâu 3/Admin: Báo lấy nhầm hoặc mất dấu hành lý."""
+    record = _get_bag_record(short_id)
+    if not record:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Không tìm thấy hành lý với mã '{_normalize_short_id(short_id)}'.",
+        )
+    alert_dict = _save_alert_record(record["short_id"], payload.message)
+    alert = BagAlertRecord(**alert_dict)
+    return BagAlertResponse(
+        success=True,
+        short_id=record["short_id"],
+        alert=alert,
+        message="Đã ghi nhận cảnh báo hành lý thành công.",
+    )
+
+
+if __name__ == "__main__":
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
