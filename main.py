@@ -16,6 +16,7 @@ import qrcode
 import uvicorn
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse
 from PIL import Image
 from pydantic import BaseModel, Field
 
@@ -44,7 +45,8 @@ def _load_dotenv_file(env_path: Path) -> None:
         logger.warning("Không thể đọc file .env: %s", exc)
 
 
-_load_dotenv_file(Path(__file__).resolve().parent / ".env")
+BASE_DIR = Path(__file__).resolve().parent
+_load_dotenv_file(BASE_DIR / ".env")
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip()
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "").strip()
@@ -494,6 +496,31 @@ app.add_middleware(
 
 
 @app.get("/")
+def serve_passenger_app():
+    """Trả về giao diện Hành khách (index.html)."""
+    index_file = BASE_DIR / "index.html"
+    if index_file.is_file():
+        return FileResponse(index_file)
+    return {
+        "service": "AeroCheck Long Thành API",
+        "mode": "supabase" if USE_SUPABASE else "demo_in_memory",
+        "ai_mode": "live" if AI_API_KEY else "mock",
+    }
+
+
+@app.get("/admin")
+def serve_admin_app():
+    """Trả về giao diện Admin Dashboard (admin.html) nếu file đã tồn tại."""
+    admin_file = BASE_DIR / "admin.html"
+    if admin_file.is_file():
+        return FileResponse(admin_file)
+    return HTMLResponse(
+        content="<h3>Trang Admin (admin.html) chưa được tạo.</h3>",
+        status_code=404,
+    )
+
+
+@app.get("/api/health")
 def health_check() -> dict[str, Any]:
     return {
         "service": "AeroCheck Long Thành API",
