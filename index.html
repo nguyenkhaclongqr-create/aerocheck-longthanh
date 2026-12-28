@@ -3,31 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0B1F3A" />
+  <meta name="theme-color" content="#FFFFFF" />
   <title>AeroCheck Long Thành — Hành khách</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      /* Aviation Executive Palette — Cảng Hàng không Quốc tế Long Thành */
-      --outer-bg: #F1F5F9;
+      /* Design Tokens — frontend-design (SaaS / Korean Minimalist / Apple UI) + GEMINI.md */
+      --outer-bg: #F8FAFC;
       --bg-canvas: #F8FAFC;
       --bg-card: #FFFFFF;
-      --bg-subtle: #F1F5F9;
+      --bg-subtle: #F3F4F6;
       --text-primary: #0F172A;
       --text-secondary: #475569;
       --text-muted: #64748B;
 
-      --brand: #0B1F3A;
-      --brand-hover: #07162B;
-      --brand-soft: #E0F2FE;
-      --sky: #0EA5E9;
-      --sky-dark: #0284C7;
-      --sky-soft: #F0F9FF;
-      --gold: #D97706;
-      --gold-soft: rgba(217, 119, 6, 0.16);
+      /* Single Purposeful Brand Accent (GEMINI.md) */
+      --brand: #0B3C6D;
+      --brand-hover: #082F56;
+      --brand-soft: #EFF6FF;
+      --brand-ring: rgba(11, 60, 109, 0.16);
 
+      /* Semantic Status Colors */
       --green: #16A34A;
       --green-bg: #F0FDF4;
       --green-border: #BBF7D0;
@@ -40,14 +38,17 @@
       --red-bg: #FEF2F2;
       --red-border: #FECACA;
 
-      --border: #E2E8F0;
-      --border-strong: #CBD5E1;
+      /* Hairline Borders & Depth */
+      --border: #E5E7EB;
+      --border-strong: #D1D5DB;
 
-      --radius-sm: 12px;
-      --radius-md: 16px;
-      --radius-lg: 20px;
-      --shadow-sm: 0 2px 8px rgba(11, 31, 58, 0.05);
-      --shadow-md: 0 12px 32px rgba(11, 31, 58, 0.09);
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 18px;
+      --radius-xl: 20px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.06);
+      --shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.09);
       --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
     }
 
@@ -56,77 +57,87 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
     html, body {
       margin: 0;
       padding: 0;
-      font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: "Be Vietnam Pro", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background-color: var(--outer-bg);
       color: var(--text-primary);
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
     }
 
-    /* Khung ứng dụng Responsive: Mobile 1 cột, Desktop mở rộng 960px căn giữa */
+    /* Khung ứng dụng Mobile-First tối giản, mở rộng thoáng trên Desktop */
     .app-shell {
       width: 100%;
       max-width: 480px;
       min-height: 100dvh;
       margin: 0 auto;
       background-color: var(--bg-canvas);
-      box-shadow: 0 0 40px rgba(11, 31, 58, 0.08);
       display: flex;
       flex-direction: column;
       position: relative;
     }
 
-    /* Thanh đầu trang Aviation Executive */
+    /* Thanh đầu trang Apple UI / Korean Minimalist — sáng, kính mờ tinh tế */
     .app-header {
       position: sticky;
       top: 0;
       z-index: 30;
-      background: linear-gradient(135deg, #0B1F3A 0%, #102A4C 100%);
-      color: #FFFFFF;
+      background-color: rgba(255, 255, 255, 0.9);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+      color: var(--text-primary);
       padding: 14px 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      border-bottom: 1px solid rgba(14, 165, 233, 0.28);
-      box-shadow: 0 4px 18px rgba(11, 31, 58, 0.2);
+      border-bottom: 1px solid var(--border);
     }
 
     .brand-group {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 11px;
       min-width: 0;
     }
 
     .brand-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      background: linear-gradient(145deg, rgba(14, 165, 233, 0.25), rgba(217, 119, 6, 0.22));
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background-color: var(--brand);
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
       color: #FFFFFF;
+      box-shadow: var(--shadow-sm);
     }
 
     .brand-title {
       margin: 0;
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 800;
-      letter-spacing: -0.02em;
-      line-height: 1.2;
+      letter-spacing: -0.025em;
+      line-height: 1.25;
+      color: var(--text-primary);
     }
 
     .brand-sub {
-      margin: 2px 0 0;
+      margin: 1px 0 0;
       font-size: 12px;
-      color: rgba(226, 232, 240, 0.85);
+      color: var(--text-secondary);
       font-weight: 500;
     }
 
@@ -140,17 +151,17 @@
     }
 
     .airport-badge {
-      display: inline-flex;
+      display: none;
       align-items: center;
       gap: 6px;
-      padding: 4px 10px;
+      padding: 5px 10px;
       border-radius: 999px;
-      background: rgba(217, 119, 6, 0.18);
-      border: 1px solid rgba(251, 191, 36, 0.45);
-      color: #FDE68A;
-      font-size: 11px;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 12px;
       font-weight: 700;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.01em;
       white-space: nowrap;
     }
 
@@ -158,46 +169,44 @@
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background-color: #FBBF24;
+      background-color: var(--brand);
     }
 
     .net-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 5px 11px;
+      padding: 5px 10px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
-      background: rgba(255, 255, 255, 0.12);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: #FFFFFF;
+      background-color: var(--green-bg);
+      border: 1px solid var(--green-border);
+      color: #15803D;
       flex-shrink: 0;
     }
 
     .net-dot {
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
-      background-color: #22C55E;
-      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+      background-color: var(--green);
     }
 
     .net-pill.is-offline {
-      background-color: var(--yellow);
-      border-color: rgba(254, 243, 199, 0.5);
-      color: #FFFFFF;
+      background-color: var(--yellow-bg);
+      border-color: var(--yellow-border);
+      color: #B45309;
     }
 
     .net-pill.is-offline .net-dot {
-      background-color: #FEF3C7;
-      box-shadow: none;
+      background-color: var(--yellow);
     }
 
     /* Nội dung chính */
     .app-main {
       flex: 1;
-      padding: 18px 16px 96px;
+      padding: 20px 16px 100px;
       overflow-x: hidden;
     }
 
@@ -213,7 +222,7 @@
     @keyframes fadeSlide {
       from {
         opacity: 0;
-        transform: translateY(6px);
+        transform: translateY(4px);
       }
       to {
         opacity: 1;
@@ -222,14 +231,15 @@
     }
 
     .section-head {
-      margin-bottom: 14px;
+      margin-bottom: 18px;
     }
 
     .section-title {
       margin: 0 0 4px;
-      font-size: 20px;
+      font-size: 21px;
       font-weight: 800;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
+      line-height: 1.25;
       color: var(--text-primary);
     }
 
@@ -239,7 +249,7 @@
       color: var(--text-secondary);
     }
 
-    /* Thẻ chung */
+    /* Thẻ nội dung tối giản — 1px hairline border, khoảng thở thoáng */
     .card {
       background-color: var(--bg-card);
       border: 1px solid var(--border);
@@ -249,7 +259,14 @@
       margin-bottom: 16px;
     }
 
-    /* Lưới 2 cột ở tab Quét đồ trên Desktop, 1 cột trên Mobile */
+    /* Tránh thẻ lồng thẻ: #scanUploadCard làm khung lưới trong suốt chứa 2 thẻ độc lập */
+    #scanUploadCard {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      padding: 0;
+    }
+
     .scan-layout-grid {
       display: grid;
       grid-template-columns: 1fr;
@@ -259,6 +276,11 @@
     .scan-col-primary,
     .scan-col-reference {
       min-width: 0;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
     }
 
     /* Nút bấm lớn dễ chạm cho người lớn tuổi */
@@ -443,7 +465,7 @@
       pointer-events: none;
     }
 
-    /* Vùng chụp / chọn ảnh — Phong cách khung máy chiếu an ninh sân bay */
+    /* Vùng chụp / chọn ảnh — Korean Minimalist / Apple UI sạch, không rối viền */
     .upload-box {
       position: relative;
       display: flex;
@@ -453,60 +475,35 @@
       text-align: center;
       gap: 10px;
       width: 100%;
-      min-height: 176px;
-      padding: 22px 18px;
-      border: 2px dashed var(--border-strong);
+      min-height: 172px;
+      padding: 22px 16px;
+      border: 1.5px dashed var(--border-strong);
       border-radius: var(--radius-md);
       background-color: var(--bg-canvas);
       cursor: pointer;
-      transition: border-color 180ms var(--ease), background-color 180ms var(--ease), box-shadow 180ms var(--ease);
+      transition: border-color 160ms var(--ease), background-color 160ms var(--ease), box-shadow 160ms var(--ease);
     }
 
     .upload-box:hover {
-      border-color: var(--sky);
-      background-color: var(--sky-soft);
+      border-color: var(--brand);
+      background-color: var(--brand-soft);
     }
 
     .upload-box-primary {
-      border: 2px dashed rgba(14, 165, 233, 0.55);
-      background: linear-gradient(180deg, #FFFFFF 0%, #F0F9FF 100%);
-      box-shadow: inset 0 0 0 1px rgba(14, 165, 233, 0.08);
-    }
-
-    .upload-box-primary::before,
-    .upload-box-primary::after {
-      content: "";
-      position: absolute;
-      width: 18px;
-      height: 18px;
-      border-color: var(--sky);
-      border-style: solid;
-      pointer-events: none;
-    }
-
-    .upload-box-primary::before {
-      top: 10px;
-      left: 10px;
-      border-width: 2.5px 0 0 2.5px;
-      border-top-left-radius: 6px;
-    }
-
-    .upload-box-primary::after {
-      bottom: 10px;
-      right: 10px;
-      border-width: 0 2.5px 2.5px 0;
-      border-bottom-right-radius: 6px;
+      border: 1.5px dashed var(--border-strong);
+      background-color: var(--bg-canvas);
     }
 
     .upload-box-primary:hover {
       border-color: var(--brand);
-      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.14);
+      background-color: var(--brand-soft);
+      box-shadow: var(--shadow-sm);
     }
 
     .upload-box-primary .upload-icon-circle {
-      background: linear-gradient(135deg, #0B1F3A 0%, #163A66 100%);
+      background-color: var(--brand);
       color: #FFFFFF;
-      box-shadow: 0 6px 16px rgba(11, 31, 58, 0.25), 0 0 0 5px rgba(14, 165, 233, 0.16);
+      box-shadow: 0 4px 12px rgba(11, 60, 109, 0.18);
     }
 
     .upload-actions-row {
@@ -666,10 +663,10 @@
       line-height: 1.55;
     }
 
-    /* Bộ chọn hãng bay & chặng bay tối ưu cho mobile 360px+ */
+    /* Bộ chọn hãng bay & chặng bay — bề mặt mềm tối giản, không cạnh tranh viền */
     .airline-panel {
-      margin-bottom: 12px;
-      padding: 12px;
+      margin-bottom: 16px;
+      padding: 14px;
       border-radius: var(--radius-md);
       background-color: var(--bg-canvas);
       border: 1px solid var(--border);
@@ -678,12 +675,12 @@
     .airline-controls {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 10px;
+      gap: 12px;
     }
 
     .airline-field-label {
       display: block;
-      margin-bottom: 4px;
+      margin-bottom: 6px;
       font-size: 12px;
       font-weight: 700;
       color: var(--text-secondary);
@@ -692,27 +689,29 @@
 
     .airline-select {
       width: 100%;
-      min-height: 44px;
+      min-height: 46px;
       padding: 0 12px;
       border-radius: var(--radius-sm);
-      border: 1.5px solid var(--border-strong);
+      border: 1px solid var(--border-strong);
       background-color: #FFFFFF;
       color: var(--text-primary);
       font-family: inherit;
       font-size: 15px;
-      font-weight: 700;
+      font-weight: 600;
       outline: none;
+      transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease);
     }
 
     .airline-select:focus {
       border-color: var(--brand);
-      box-shadow: 0 0 0 3px rgba(11, 60, 109, 0.14);
+      box-shadow: 0 0 0 3px var(--brand-ring);
     }
 
+    /* Apple UI Segmented Control */
     .flight-toggle {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px;
+      gap: 4px;
       padding: 4px;
       border-radius: var(--radius-sm);
       background-color: var(--bg-subtle);
@@ -720,23 +719,27 @@
     }
 
     .flight-toggle-btn {
-      min-height: 40px;
-      border: 1.5px solid transparent;
-      border-radius: 7px;
+      min-height: 44px;
+      border: 1px solid transparent;
+      border-radius: 8px;
       background: transparent;
       color: var(--text-secondary);
       font-family: inherit;
       font-size: 14px;
       font-weight: 700;
       cursor: pointer;
-      transition: background-color 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+      transition: background-color 160ms var(--ease), color 160ms var(--ease), box-shadow 160ms var(--ease), transform 140ms var(--ease);
+    }
+
+    .flight-toggle-btn:active {
+      transform: scale(0.98);
     }
 
     .flight-toggle-btn.active {
-      background-color: var(--sky-soft);
+      background-color: #FFFFFF;
       color: var(--brand);
-      border-color: var(--sky);
-      box-shadow: 0 1px 3px rgba(14, 165, 233, 0.14);
+      border-color: var(--border);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
     }
 
     .airline-summary-text {
@@ -775,30 +778,30 @@
       margin-bottom: 3px;
     }
 
-    /* Lối tắt tra cứu nhanh (Quick Check) */
+    /* Lối tắt tra cứu nhanh (Quick Check) — chạm thoải mái >= 44px */
     .quick-check-section {
-      margin-top: 14px;
+      margin-top: 0;
     }
 
     .quick-check-tags {
       display: flex;
       flex-wrap: wrap;
-      gap: 7px;
-      margin-top: 6px;
+      gap: 8px;
+      margin-top: 8px;
     }
 
     .quick-tag-btn {
-      min-height: 38px;
-      padding: 6px 12px;
+      min-height: 44px;
+      padding: 8px 14px;
       border-radius: 999px;
-      border: 1px solid var(--border-strong);
-      background-color: #FFFFFF;
+      border: 1px solid var(--border);
+      background-color: var(--bg-canvas);
       color: var(--text-primary);
       font-family: inherit;
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 600;
       cursor: pointer;
-      transition: all 140ms var(--ease);
+      transition: all 160ms var(--ease);
     }
 
     .quick-tag-btn:hover,
@@ -808,11 +811,15 @@
       color: var(--brand);
     }
 
+    .quick-tag-btn:active {
+      transform: scale(0.98);
+    }
+
     .info-drawer-card {
-      margin-top: 10px;
-      padding: 12px 14px;
+      margin-top: 12px;
+      padding: 14px 16px;
       border-radius: var(--radius-md);
-      border: 1.5px solid var(--border);
+      border: 1px solid var(--border);
       background-color: var(--bg-canvas);
       font-size: 13px;
     }
@@ -830,8 +837,8 @@
     }
 
     .info-close-btn {
-      min-height: 30px;
-      padding: 2px 10px;
+      min-height: 36px;
+      padding: 4px 12px;
       border-radius: 999px;
       border: 1px solid var(--border-strong);
       background-color: #FFFFFF;
@@ -855,7 +862,7 @@
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 8px;
-      margin-top: 12px;
+      margin-top: 16px;
     }
 
     .legend-item {
@@ -866,9 +873,9 @@
       font-family: inherit;
       font-size: 12px;
       font-weight: 700;
-      border: 1.5px solid transparent;
+      border: 1px solid transparent;
       cursor: pointer;
-      transition: transform 120ms var(--ease), box-shadow 140ms var(--ease);
+      transition: transform 140ms var(--ease), box-shadow 160ms var(--ease);
     }
 
     .legend-item:active {
@@ -876,7 +883,7 @@
     }
 
     .legend-item.active {
-      box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.14);
+      box-shadow: 0 0 0 2px var(--brand-ring);
     }
 
     .legend-green { background: var(--green-bg); border-color: var(--green-border); color: #15803D; }
@@ -885,29 +892,29 @@
 
     /* Bảng tra cứu quy định hàng hóa phổ biến (CAAV) */
     .reg-accordion {
-      margin-top: 14px;
+      margin-top: 16px;
       border-top: 1px solid var(--border);
-      padding-top: 12px;
+      padding-top: 14px;
     }
 
     .reg-toggle-btn {
       width: 100%;
-      min-height: 46px;
-      padding: 10px 12px;
+      min-height: 48px;
+      padding: 10px 14px;
       border-radius: var(--radius-md);
-      border: 1.5px solid var(--border-strong);
+      border: 1px solid var(--border);
       background-color: var(--bg-canvas);
       color: var(--text-primary);
       font-family: inherit;
       font-size: 14px;
-      font-weight: 800;
+      font-weight: 700;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       text-align: left;
-      transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
+      transition: border-color 160ms var(--ease), background-color 160ms var(--ease);
     }
 
     .reg-toggle-btn:hover {
@@ -926,73 +933,73 @@
     }
 
     .reg-body {
-      margin-top: 10px;
+      margin-top: 12px;
     }
 
     .reg-search-input {
       width: 100%;
-      min-height: 44px;
-      padding: 0 12px;
+      min-height: 46px;
+      padding: 0 14px;
       border-radius: var(--radius-sm);
-      border: 1.5px solid var(--border-strong);
+      border: 1px solid var(--border-strong);
       background-color: #FFFFFF;
       color: var(--text-primary);
       font-family: inherit;
       font-size: 14px;
-      font-weight: 600;
+      font-weight: 500;
       outline: none;
       margin-bottom: 10px;
+      transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease);
     }
 
     .reg-search-input:focus {
       border-color: var(--brand);
-      box-shadow: 0 0 0 3px rgba(11, 60, 109, 0.14);
+      box-shadow: 0 0 0 3px var(--brand-ring);
     }
 
     .reg-filter-bar {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 10px;
+      gap: 8px;
+      margin-bottom: 12px;
     }
 
     .reg-filter-btn {
-      min-height: 36px;
-      padding: 5px 11px;
+      min-height: 44px;
+      padding: 8px 13px;
       border-radius: 999px;
-      border: 1px solid var(--border-strong);
+      border: 1px solid var(--border);
       background-color: #FFFFFF;
       color: var(--text-secondary);
       font-family: inherit;
-      font-size: 12px;
-      font-weight: 700;
+      font-size: 13px;
+      font-weight: 600;
       cursor: pointer;
-      transition: all 140ms var(--ease);
+      transition: all 160ms var(--ease);
     }
 
     .reg-filter-btn.active {
-      background-color: var(--brand-soft);
+      background-color: var(--brand);
       border-color: var(--brand);
-      color: var(--brand);
+      color: #FFFFFF;
     }
 
     .reg-card-list {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
     }
 
     .reg-item-card {
-      padding: 12px;
+      padding: 14px;
       border-radius: var(--radius-md);
-      background-color: #FFFFFF;
+      background-color: var(--bg-canvas);
       border: 1px solid var(--border);
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
     }
 
     .reg-item-card.intl-highlight {
-      border-color: #93C5FD;
-      background-color: #F8FBFF;
+      border-color: #BFDBFE;
+      background-color: var(--brand-soft);
     }
 
     .reg-item-top {
@@ -1180,21 +1187,21 @@
     }
 
     .chip-btn {
-      min-height: 40px;
-      padding: 6px 12px;
+      min-height: 44px;
+      padding: 8px 14px;
       border-radius: 999px;
-      border: 1.5px solid var(--border-strong);
-      background-color: #FFFFFF;
+      border: 1px solid var(--border);
+      background-color: var(--bg-canvas);
       color: var(--text-primary);
       font-family: inherit;
       font-size: 14px;
-      font-weight: 700;
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      transition: all 150ms var(--ease);
+      transition: all 160ms var(--ease);
     }
 
     .chip-btn:hover, .chip-btn.active {
@@ -1357,13 +1364,12 @@
       font-weight: 600;
     }
 
-    /* Thẻ Thông tin chuyến bay (Tab 3 — Flight Board Executive) */
+    /* Thẻ Thông tin chuyến bay (Tab 3 — Minimalist Editorial Card) */
     .flight-info-card {
-      background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
-      border: 1.5px solid rgba(14, 165, 233, 0.35);
-      border-top: 4px solid var(--brand);
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
       border-radius: var(--radius-lg);
-      padding: 18px;
+      padding: 20px;
       box-shadow: var(--shadow-sm);
       margin-bottom: 16px;
       transition: box-shadow 180ms var(--ease);
@@ -1384,17 +1390,17 @@
     .flight-info-code {
       font-size: 22px;
       font-weight: 800;
-      color: var(--brand);
+      color: var(--text-primary);
       font-variant-numeric: tabular-nums;
-      letter-spacing: -0.01em;
-      line-height: 1.2;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
     }
 
     .flight-info-route {
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 500;
       color: var(--text-secondary);
-      margin-top: 3px;
+      margin-top: 2px;
     }
 
     .flight-info-grid {
@@ -1404,9 +1410,9 @@
     }
 
     .flight-stat-box {
-      padding: 11px 13px;
+      padding: 12px;
       border-radius: var(--radius-sm);
-      background-color: #FFFFFF;
+      background-color: var(--bg-canvas);
       border: 1px solid var(--border);
     }
 
@@ -1437,7 +1443,7 @@
       gap: 10px;
     }
 
-    /* Thanh điều hướng 3 tab ở dưới cùng */
+    /* Thanh điều hướng 3 tab — Apple UI Frosted Glass Bottom Bar */
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -1445,12 +1451,15 @@
       transform: translateX(-50%);
       width: 100%;
       max-width: 480px;
-      background-color: #FFFFFF;
+      background-color: rgba(255, 255, 255, 0.92);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
       border-top: 1px solid var(--border);
-      box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+      box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.04);
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      gap: 6px;
+      padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
       z-index: 30;
     }
 
@@ -1460,22 +1469,25 @@
       align-items: center;
       justify-content: center;
       gap: 4px;
-      min-height: 58px;
+      min-height: 54px;
       border: none;
       background: transparent;
       color: var(--text-muted);
       font-family: inherit;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       border-radius: var(--radius-sm);
       cursor: pointer;
-      transition: color 150ms var(--ease), background-color 150ms var(--ease);
+      transition: color 160ms var(--ease), background-color 160ms var(--ease), transform 140ms var(--ease);
+    }
+
+    .nav-btn:active {
+      transform: scale(0.97);
     }
 
     .nav-btn.active {
       color: var(--brand);
-      background-color: var(--sky-soft);
-      box-shadow: inset 0 -2px 0 var(--sky);
+      background-color: var(--brand-soft);
     }
 
     /* Toast thông báo nổi */
@@ -1488,11 +1500,11 @@
       max-width: 448px;
       padding: 13px 16px;
       border-radius: var(--radius-md);
-      background-color: var(--brand);
+      background-color: var(--text-primary);
       color: #FFFFFF;
       font-size: 14px;
       font-weight: 600;
-      box-shadow: var(--shadow-md);
+      box-shadow: var(--shadow-lg);
       opacity: 0;
       pointer-events: none;
       transition: opacity 180ms var(--ease), transform 180ms var(--ease);
@@ -1513,34 +1525,30 @@
       display: none !important;
     }
 
-    /* Responsive Desktop >= 768px: Executive 960px & bố cục 2 cột */
+    /* Responsive Desktop >= 768px: SaaS / Korean Minimalist 960px & bố cục 2 cột */
     @media (min-width: 768px) {
-      body {
-        padding: 20px 24px 36px;
-      }
-
       .app-shell {
         max-width: 960px;
-        min-height: calc(100dvh - 56px);
-        border-radius: 20px;
-        overflow: hidden;
-        border: 1px solid rgba(11, 31, 58, 0.08);
-        box-shadow: 0 20px 50px rgba(11, 31, 58, 0.09);
+      }
+
+      .airport-badge {
+        display: inline-flex;
       }
 
       .app-header {
         order: 1;
-        padding: 18px 28px;
+        padding: 16px 24px;
       }
 
       .brand-title {
-        font-size: 19px;
+        font-size: 18px;
       }
 
-      /* Chuyển thanh điều hướng 3 tab lên ngay dưới Header, căn khớp 960px */
+      /* Thanh 3 tab tối giản đặt ngay dưới Header, căn khớp 960px */
       .bottom-nav {
         order: 2;
-        position: static;
+        position: sticky;
+        top: 67px;
         left: auto;
         bottom: auto;
         transform: none;
@@ -1548,49 +1556,46 @@
         max-width: 960px;
         border-top: none;
         border-bottom: 1px solid var(--border);
-        box-shadow: 0 2px 8px rgba(11, 31, 58, 0.04);
-        padding: 8px 28px;
-        gap: 10px;
+        box-shadow: none;
+        padding: 8px 24px;
+        gap: 8px;
+        z-index: 25;
       }
 
       .nav-btn {
         flex-direction: row;
-        gap: 9px;
-        min-height: 46px;
+        gap: 8px;
+        min-height: 44px;
         font-size: 14px;
-        border-radius: 12px;
+        border-radius: 10px;
       }
 
       .nav-btn:hover:not(.active) {
         background-color: var(--bg-subtle);
-        color: var(--brand);
+        color: var(--text-primary);
       }
 
       .app-main {
         order: 3;
-        padding: 24px 28px 36px;
+        padding: 28px 24px 48px;
       }
 
       .section-title {
-        font-size: 22px;
+        font-size: 24px;
       }
 
-      /* Tab Quét đồ: chia 2 cột rõ ràng trên Desktop */
+      /* Tab Quét đồ: 2 thẻ trắng tách biệt, khoảng thở hào phóng */
       .scan-layout-grid {
-        grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
-        gap: 22px;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+        gap: 20px;
         align-items: start;
       }
 
-      .scan-col-reference .quick-check-section {
-        margin-top: 0;
-      }
-
-      /* Tab 2 & Tab 3 căn gọn dễ đọc trên màn hình rộng */
+      /* Tab 2 & Tab 3 cân đối dễ đọc trên màn hình rộng */
       #panel-bag .card,
       #panel-bag .ticket-card,
       #panel-bag .section-head {
-        max-width: 640px;
+        max-width: 620px;
         margin-left: auto;
         margin-right: auto;
       }
