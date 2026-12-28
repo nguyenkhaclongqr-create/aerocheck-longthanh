@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import random
+import re
 import unicodedata
 import urllib.error
 import urllib.request
@@ -14,6 +15,7 @@ from typing import Any, Literal, Optional
 
 import qrcode
 import uvicorn
+from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
@@ -21,36 +23,18 @@ from PIL import Image
 from pydantic import BaseModel, Field
 
 # ---------------------------------------------------------------------------
-# Logging & cấu hình môi trường (tự đọc .env bằng stdlib, không cần thêm lib)
+# Logging & cấu hình môi trường (đọc file .env bằng python-dotenv)
 # ---------------------------------------------------------------------------
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger("aerocheck")
 
-
-def _load_dotenv_file(env_path: Path) -> None:
-    """Đọc file .env nếu tồn tại và nạp vào os.environ (không ghi đè biến đã có)."""
-    if not env_path.is_file():
-        return
-    try:
-        for raw_line in env_path.read_text(encoding="utf-8").splitlines():
-            line = raw_line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            key, value = line.split("=", 1)
-            key = key.strip()
-            value = value.strip().strip('"').strip("'")
-            if key and key not in os.environ:
-                os.environ[key] = value
-    except Exception as exc:
-        logger.warning("Không thể đọc file .env: %s", exc)
-
-
 BASE_DIR = Path(__file__).resolve().parent
-_load_dotenv_file(BASE_DIR / ".env")
+load_dotenv(BASE_DIR / ".env")
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip()
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "").strip()
 AI_API_KEY = os.environ.get("AI_API_KEY", "").strip()
+ADMIN_PIN = os.environ.get("ADMIN_PIN", "").strip()
 
 # ---------------------------------------------------------------------------
 # Khởi tạo kết nối Supabase an toàn (Fallback Mode nếu thiếu key)
@@ -93,6 +77,7 @@ class ScanItemResponse(BaseModel):
 class BagCreateRequest(BaseModel):
     flight_no: str = Field(..., min_length=1, max_length=32)
     photo_base64: Optional[str] = None
+    contact_phone: Optional[str] = None
 
 
 class BagStatusUpdateRequest(BaseModel):
@@ -124,6 +109,8 @@ class BagSummaryResponse(BaseModel):
     status: BagStatus
     photo_base64: Optional[str] = None
     created_at: str
+    has_contact_phone: bool = False
+    contact_phone_masked: Optional[str] = None
     alerts: list[BagSummaryAlert] = Field(default_factory=list)
 
 
@@ -133,6 +120,7 @@ class BagResponse(BaseModel):
     flight_no: str
     status: BagStatus
     photo_base64: Optional[str] = None
+    contact_phone: Optional[str] = None
     created_at: str
     qr_base64: str
     alerts: list[BagAlertRecord] = Field(default_factory=list)
@@ -187,6 +175,7 @@ MOCK_BAGS: dict[str, dict[str, Any]] = {
 }
 
 MOCK_ALERTS: dict[str, list[dict[str, Any]]] = {}
+MOCK_CONTACT_PHONES: dict[str, str] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -263,6 +252,32 @@ def _normalize_short_id(short_id: str) -> str:
     return short_id.strip().upper()
 
 
+def _sanitize_and_validate_phone(contact_phone: Optional[str]) -> Optional[str]:
+    """Chuẩn hóa & kiểm tra SĐT liên hệ: bỏ khoảng trắng, chỉ gồm số/+/-, <= 20 ký tự, >= 9 chữ số."""
+    if contact_phone is None:
+        return None
+    cleaned = re.sub(r"\s+", "", contact_phone)
+    if not cleaned:
+        return None
+    digit_count = sum(ch.isdigit() for ch in cleaned)
+    if len(cleaned) > 20 or not re.fullmatch(r"[0-9+\-]+", cleaned) or digit_count < 9:
+        raise HTTPException(
+            status_code=400,
+            detail="Số điện thoại liên hệ không hợp lệ (chỉ gồm số, +, -; tối thiểu 9 chữ số và tối đa 20 ký tự).",
+        )
+    return cleaned
+
+
+def _mask_contact_phone(contact_phone: Optional[str]) -> Optional[str]:
+    """Che SĐT trong danh sách tổng quan (VD: 09***678) để hạn chế lộ hàng loạt."""
+    if not contact_phone:
+        return None
+    cleaned = contact_phone.strip()
+    if len(cleaned) <= 5:
+        return "***"
+    return f"{cleaned[:2]}***{cleaned[-3:]}"
+
+
 # ---------------------------------------------------------------------------
 # Tầng truy xuất dữ liệu (Supabase hoặc In-Memory Fallback)
 # ---------------------------------------------------------------------------
@@ -290,37 +305,79 @@ def _generate_unique_short_id() -> str:
 def _get_bag_record(short_id: str) -> Optional[dict[str, Any]]:
     code = _normalize_short_id(short_id)
     if USE_SUPABASE and supabase_client is not None:
-        res = (
-            supabase_client.table("bags")
-            .select("id, short_id, flight_no, status, photo_base64, created_at")
-            .eq("short_id", code)
-            .limit(1)
-            .execute()
-        )
+        try:
+            res = (
+                supabase_client.table("bags")
+                .select("id, short_id, flight_no, status, photo_base64, contact_phone, created_at")
+                .eq("short_id", code)
+                .limit(1)
+                .execute()
+            )
+        except Exception:
+            res = (
+                supabase_client.table("bags")
+                .select("id, short_id, flight_no, status, photo_base64, created_at")
+                .eq("short_id", code)
+                .limit(1)
+                .execute()
+            )
         if res.data:
-            return res.data[0]
+            row = dict(res.data[0])
+            if not row.get("contact_phone") and code in MOCK_CONTACT_PHONES:
+                row["contact_phone"] = MOCK_CONTACT_PHONES[code]
+            return row
         return None
     return MOCK_BAGS.get(code)
 
 
 def _list_bag_records() -> list[dict[str, Any]]:
     if USE_SUPABASE and supabase_client is not None:
-        res = (
-            supabase_client.table("bags")
-            .select("id, short_id, flight_no, status, photo_base64, created_at")
-            .order("created_at", desc=True)
-            .execute()
-        )
-        return list(res.data or [])
+        try:
+            res = (
+                supabase_client.table("bags")
+                .select("id, short_id, flight_no, status, photo_base64, contact_phone, created_at")
+                .order("created_at", desc=True)
+                .execute()
+            )
+        except Exception:
+            res = (
+                supabase_client.table("bags")
+                .select("id, short_id, flight_no, status, photo_base64, created_at")
+                .order("created_at", desc=True)
+                .execute()
+            )
+        rows = []
+        for item in (res.data or []):
+            row = dict(item)
+            code = row.get("short_id", "")
+            if not row.get("contact_phone") and code in MOCK_CONTACT_PHONES:
+                row["contact_phone"] = MOCK_CONTACT_PHONES[code]
+            rows.append(row)
+        return rows
     return sorted(MOCK_BAGS.values(), key=lambda b: b["created_at"], reverse=True)
 
 
 def _insert_bag_record(record: dict[str, Any]) -> dict[str, Any]:
+    phone = record.get("contact_phone")
+    if phone:
+        MOCK_CONTACT_PHONES[record["short_id"]] = phone
+
     if USE_SUPABASE and supabase_client is not None:
-        res = supabase_client.table("bags").insert(record).execute()
-        if res.data:
-            return res.data[0]
-        return record
+        try:
+            res = supabase_client.table("bags").insert(record).execute()
+            if res.data:
+                saved = dict(res.data[0])
+                if phone and not saved.get("contact_phone"):
+                    saved["contact_phone"] = phone
+                return saved
+            return record
+        except Exception:
+            # Fallback nếu bảng bags trên Supabase chưa thêm cột contact_phone
+            fallback_record = {k: v for k, v in record.items() if k != "contact_phone"}
+            res = supabase_client.table("bags").insert(fallback_record).execute()
+            saved = dict(res.data[0]) if res.data else dict(fallback_record)
+            saved["contact_phone"] = phone
+            return saved
     MOCK_BAGS[record["short_id"]] = record
     return record
 
@@ -418,6 +475,7 @@ def _resolve_alerts_for_bag(short_id: str) -> int:
 def _to_bag_summary(record: dict[str, Any]) -> BagSummaryResponse:
     code = record["short_id"]
     raw_alerts = _get_alerts_for_bag(code)
+    phone = record.get("contact_phone") or MOCK_CONTACT_PHONES.get(code)
     summary_alerts = [
         BagSummaryAlert(
             id=str(a["id"]),
@@ -433,12 +491,15 @@ def _to_bag_summary(record: dict[str, Any]) -> BagSummaryResponse:
         status=record["status"],
         photo_base64=record.get("photo_base64"),
         created_at=str(record["created_at"]),
+        has_contact_phone=bool(phone),
+        contact_phone_masked=_mask_contact_phone(phone),
         alerts=summary_alerts,
     )
 
 
 def _to_bag_response(record: dict[str, Any]) -> BagResponse:
     code = record["short_id"]
+    phone = record.get("contact_phone") or MOCK_CONTACT_PHONES.get(code)
     alerts = [BagAlertRecord(**a) for a in _get_alerts_for_bag(code)]
     return BagResponse(
         id=str(record["id"]),
@@ -446,6 +507,7 @@ def _to_bag_response(record: dict[str, Any]) -> BagResponse:
         flight_no=record["flight_no"],
         status=record["status"],
         photo_base64=record.get("photo_base64"),
+        contact_phone=phone,
         created_at=str(record["created_at"]),
         qr_base64=generate_qr_base64(code),
         alerts=alerts,
@@ -653,6 +715,7 @@ def create_bag(payload: BagCreateRequest) -> BagResponse:
     if not flight_no:
         raise HTTPException(status_code=422, detail="Mã chuyến bay không được để trống.")
 
+    validated_phone = _sanitize_and_validate_phone(payload.contact_phone)
     short_id = _generate_unique_short_id()
     compressed_photo = compress_photo_base64_if_needed(payload.photo_base64)
 
@@ -662,6 +725,7 @@ def create_bag(payload: BagCreateRequest) -> BagResponse:
         "flight_no": flight_no,
         "status": "CHECKED_IN",
         "photo_base64": compressed_photo,
+        "contact_phone": validated_phone,
         "created_at": _now_iso(),
     }
     saved = _insert_bag_record(record)

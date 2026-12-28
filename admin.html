@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
     :root {
       /* Bảng màu chuẩn GEMINI.md */
@@ -170,6 +171,181 @@
     .btn-header:disabled {
       opacity: 0.65;
       cursor: not-allowed;
+    }
+
+    .btn-header-accent {
+      background-color: #16A34A;
+      border-color: #15803D;
+      color: #FFFFFF;
+    }
+
+    .btn-header-accent:hover:not(:disabled) {
+      background-color: #15803D;
+    }
+
+    /* Khung Tạo hộ khách (Assisted Check-in) */
+    .assisted-card {
+      margin-bottom: 20px;
+      border: 2px solid var(--brand);
+      background-color: #FFFFFF;
+    }
+
+    .assisted-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      align-items: start;
+    }
+
+    .field-label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .assisted-photo-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .assisted-thumb {
+      width: 56px;
+      height: 56px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+    }
+
+    .detail-phone-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      border-radius: var(--radius-sm);
+      background-color: var(--brand-soft);
+      border: 1px solid var(--brand-border);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--brand);
+    }
+
+    /* Khung phiếu giấy chỉ hiển thị khi in */
+    .print-only {
+      display: none;
+    }
+
+    @media print {
+      @page {
+        margin: 8mm;
+      }
+
+      html, body {
+        background: #FFFFFF !important;
+        color: #000000 !important;
+      }
+
+      .topbar,
+      .container,
+      .toast {
+        display: none !important;
+      }
+
+      .print-only {
+        display: block !important;
+      }
+
+      .print-slip {
+        max-width: 145mm;
+        margin: 0 auto;
+        padding: 14px 16px;
+        background-color: #FFFFFF;
+        color: #0F172A;
+        border: 1.5px dashed #0F172A;
+        border-radius: 8px;
+        text-align: center;
+        page-break-inside: avoid;
+      }
+
+      .print-slip-brand {
+        font-size: 18px;
+        font-weight: 800;
+        color: #000000;
+        letter-spacing: -0.01em;
+      }
+
+      .print-slip-flight {
+        margin-top: 4px;
+        font-size: 15px;
+        font-weight: 700;
+        color: #000000;
+      }
+
+      .print-slip-code {
+        margin: 12px 0;
+        font-size: 46px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        line-height: 1.05;
+        color: #000000;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .print-slip-media {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        margin: 10px 0 12px;
+      }
+
+      .print-slip-qr {
+        width: 180px;
+        height: 180px;
+        display: block;
+        border: 1px solid #000000;
+        padding: 4px;
+        background: #FFFFFF;
+        image-rendering: pixelated;
+      }
+
+      .print-slip-photo {
+        width: 150px;
+        height: 180px;
+        object-fit: cover;
+        border: 1px solid #000000;
+        border-radius: 4px;
+        display: block;
+      }
+
+      .print-slip-no-photo {
+        width: 150px;
+        height: 180px;
+        border: 1px dashed #334155;
+        border-radius: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #334155;
+        text-align: center;
+      }
+
+      .print-slip-note {
+        margin: 10px 0 0;
+        padding-top: 10px;
+        border-top: 1px dashed #334155;
+        font-size: 13px;
+        font-weight: 700;
+        color: #000000;
+      }
     }
 
     /* Khung nội dung chính */
@@ -355,6 +531,40 @@
       display: flex;
       gap: 10px;
       margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .qr-scanner-box {
+      margin-bottom: 14px;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--brand-border);
+      background-color: var(--bg-canvas);
+    }
+
+    .qr-scanner-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .qr-reader-frame {
+      width: 100%;
+      max-width: 380px;
+      margin: 0 auto;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background-color: #0F172A;
+    }
+
+    .qr-scanner-hint {
+      margin: 8px 0 0;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-secondary);
+      font-weight: 600;
     }
 
     .input {
@@ -810,6 +1020,9 @@
       .kpi-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
+      .assisted-grid {
+        grid-template-columns: 1fr;
+      }
       .workspace {
         grid-template-columns: 1fr;
       }
@@ -857,6 +1070,7 @@
       </div>
 
       <div class="topbar-actions">
+        <button type="button" id="openAssistedBtn" class="btn-header btn-header-accent">+ Tạo hộ khách (Không dùng ĐT)</button>
         <span id="lastSyncText" class="sync-meta">Chưa tải dữ liệu</span>
         <label class="auto-toggle" title="Tự động cập nhật mỗi 10 giây khi tab đang mở">
           <input type="checkbox" id="autoRefreshToggle" checked />
@@ -903,6 +1117,72 @@
       </div>
     </section>
 
+    <!-- Khung Tạo hộ khách không dùng điện thoại (Assisted Check-in) -->
+    <section id="assistedPanel" class="card assisted-card hidden" aria-label="Tạo hộ hồ sơ hành lý tại quầy">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Tạo hộ hồ sơ hành lý (Hành khách không dùng điện thoại)</h2>
+          <p style="margin:3px 0 0;font-size:13px;color:#475569;">
+            Nhập mã chuyến bay, SĐT liên hệ khẩn (nếu có) và ảnh vali (tùy chọn) để cấp mã QR &amp; in phiếu giấy.
+          </p>
+        </div>
+        <button type="button" id="closeAssistedBtn" class="btn btn-secondary btn-xs">Đóng</button>
+      </div>
+
+      <form id="assistedForm" novalidate>
+        <div class="assisted-grid">
+          <div>
+            <label for="assistedFlightInput" class="field-label">Mã chuyến bay *</label>
+            <input
+              type="text"
+              id="assistedFlightInput"
+              class="input input-code"
+              placeholder="VD: VN123"
+              maxlength="20"
+              autocomplete="off"
+              required
+              style="width:100%;"
+            />
+          </div>
+
+          <div>
+            <label for="assistedPhoneInput" class="field-label">SĐT người nhà / liên hệ khẩn (tùy chọn)</label>
+            <input
+              type="tel"
+              id="assistedPhoneInput"
+              class="input"
+              placeholder="VD: 0912345678 (tối thiểu 9 số)"
+              maxlength="24"
+              autocomplete="off"
+              style="width:100%;"
+            />
+          </div>
+
+          <div>
+            <label for="assistedPhotoInput" class="field-label">Ảnh vali gốc (tùy chọn, tự nén &le; 200KB)</label>
+            <div class="assisted-photo-box">
+              <input
+                type="file"
+                id="assistedPhotoInput"
+                accept="image/*"
+                capture="environment"
+                style="display:none;"
+              />
+              <button type="button" id="assistedPickPhotoBtn" class="btn btn-secondary btn-xs">Chọn / Chụp ảnh vali</button>
+              <img id="assistedPhotoThumb" class="assisted-thumb hidden" alt="Ảnh vali xem trước" />
+              <span id="assistedPhotoMeta" style="font-size:12px;color:#475569;font-weight:600;">Chưa chọn ảnh</span>
+              <button type="button" id="assistedClearPhotoBtn" class="btn btn-secondary btn-xs hidden">Xóa ảnh</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:16px;display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
+          <button type="button" id="assistedResetBtn" class="btn btn-secondary btn-xs">Xóa trắng</button>
+          <button type="submit" id="assistedSubmitBtn" class="btn btn-primary">Tạo hồ sơ &amp; Cấp mã</button>
+        </div>
+      </form>
+    </section>
+
     <!-- Banner cảnh báo nổi bật khi có vali gặp sự cố -->
     <div id="urgentAlertBanner" class="alert-banner hidden" role="alert">
       <span id="urgentAlertText">Có hành lý đang báo lấy nhầm / mất dấu cần xử lý ngay.</span>
@@ -928,7 +1208,34 @@
             autocomplete="off"
           />
           <button type="submit" id="searchBagBtn" class="btn btn-primary">Tìm hành lý</button>
+          <button type="button" id="openQrScannerBtn" class="btn btn-primary" style="background-color:#0B3C6D;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="5" height="5" x="3" y="3" rx="1"/>
+              <rect width="5" height="5" x="16" y="3" rx="1"/>
+              <rect width="5" height="5" x="3" y="16" rx="1"/>
+              <path d="M21 16h-3a2 2 0 0 0-2 2v3"/>
+              <path d="M21 21v.01"/>
+              <path d="M12 7v3a2 2 0 0 1-2 2H7"/>
+              <path d="M3 12h.01"/>
+              <path d="M12 3h.01"/>
+              <path d="M12 16v.01"/>
+              <path d="M16 12h1"/>
+              <path d="M21 12v.01"/>
+              <path d="M12 21v-1"/>
+            </svg>
+            <span>Quét QR</span>
+          </button>
         </form>
+
+        <!-- Khung quét QR bằng Camera -->
+        <div id="qrScannerBox" class="qr-scanner-box hidden" role="region" aria-label="Camera quét mã QR hành lý">
+          <div class="qr-scanner-head">
+            <strong style="font-size:14px;color:#0B3C6D;">Camera quét mã QR hành lý</strong>
+            <button type="button" id="closeQrScannerBtn" class="btn btn-secondary btn-xs">Đóng camera</button>
+          </div>
+          <div id="qrReader" class="qr-reader-frame"></div>
+          <p class="qr-scanner-hint">Đưa mã QR hành lý (LT-XXXX) vào giữa khung camera.</p>
+        </div>
 
         <div class="filter-bar" id="filterBar" role="group" aria-label="Lọc theo trạng thái">
           <button type="button" class="filter-btn active" data-filter="ALL">Tất cả</button>
@@ -987,6 +1294,12 @@
             <button type="button" id="closeDetailBtn" class="btn btn-secondary btn-xs">Đóng</button>
           </div>
 
+          <!-- Thông tin SĐT liên hệ khẩn (nếu có) -->
+          <div id="detailPhoneRow" class="detail-phone-row hidden">
+            <span>SĐT liên hệ khẩn:</span>
+            <span id="detailPhoneText" style="font-variant-numeric:tabular-nums;"></span>
+          </div>
+
           <!-- Cảnh báo của hành lý này -->
           <div id="detailAlertsBox" class="detail-alerts-box hidden">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
@@ -1028,10 +1341,35 @@
               <img id="detailQrImg" class="detail-qr" alt="Mã QR hành lý" />
             </div>
           </div>
+
+          <div style="margin-top:14px;">
+            <button type="button" id="printSlipBtn" class="btn btn-primary" style="width:100%;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 6 2 18 2 18 9"/>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <rect width="12" height="8" x="6" y="14"/>
+              </svg>
+              <span>In phiếu giấy (QR + Ảnh)</span>
+            </button>
+          </div>
         </div>
       </aside>
     </section>
   </main>
+
+  <!-- Khu vực in phiếu giấy (ẩn trên màn hình, chỉ hiện khi @media print) -->
+  <section id="printSlipArea" class="print-only" aria-hidden="true">
+    <div class="print-slip">
+      <div class="print-slip-brand">AeroCheck Long Thành</div>
+      <div id="printSlipFlight" class="print-slip-flight">Chuyến bay: —</div>
+      <div id="printSlipCode" class="print-slip-code">LT-0000</div>
+      <div class="print-slip-media">
+        <img id="printSlipQr" class="print-slip-qr" alt="Mã QR hành lý" />
+        <div id="printSlipPhotoWrap"></div>
+      </div>
+      <p class="print-slip-note">Đưa phiếu này cho nhân viên băng chuyền để đối chiếu nhận hành lý.</p>
+    </div>
+  </section>
 
   <!-- Toast thông báo nội bộ -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -1066,6 +1404,18 @@
       let isUpdatingStatus = false;
       let autoRefreshTimer = null;
       let toastTimer = null;
+
+      // State Camera QR Scanner
+      let html5QrCode = null;
+      let isScannerOpen = false;
+      let isHandlingScan = false;
+      let lastInvalidScanToastAt = 0;
+
+      // State Assisted Check-in
+      const MAX_PHOTO_BYTES = 200 * 1024;
+      let assistedPhotoBase64 = null;
+      let isCompressingAssistedPhoto = false;
+      let isSubmittingAssisted = false;
 
       const $ = (id) => document.getElementById(id);
 
@@ -1220,10 +1570,21 @@
           thumbCell.appendChild(codeBtn);
           tdCode.appendChild(thumbCell);
 
-          // Cột 2: Chuyến bay
+          // Cột 2: Chuyến bay (+ SĐT ẩn danh nếu có)
           const tdFlight = document.createElement("td");
-          tdFlight.style.fontWeight = "700";
-          tdFlight.textContent = bag.flight_no || "—";
+          const flightEl = document.createElement("div");
+          flightEl.style.fontWeight = "700";
+          flightEl.textContent = bag.flight_no || "—";
+          tdFlight.appendChild(flightEl);
+
+          if (bag.has_contact_phone && bag.contact_phone_masked) {
+            const phoneHint = document.createElement("div");
+            phoneHint.style.fontSize = "12px";
+            phoneHint.style.color = "#475569";
+            phoneHint.style.fontVariantNumeric = "tabular-nums";
+            phoneHint.textContent = `LH: ${bag.contact_phone_masked}`;
+            tdFlight.appendChild(phoneHint);
+          }
 
           // Cột 3: Trạng thái
           const tdStatus = document.createElement("td");
@@ -1314,6 +1675,16 @@
         const statusBadge = $("detailStatusBadge");
         statusBadge.className = `badge badge-${safeStatus}`;
         statusBadge.textContent = STATUS_LABELS[safeStatus];
+
+        // Hiển thị SĐT liên hệ khẩn (chỉ có trong chi tiết, không in lên phiếu giấy)
+        const phoneRow = $("detailPhoneRow");
+        if (bag.contact_phone) {
+          $("detailPhoneText").textContent = bag.contact_phone;
+          phoneRow.classList.remove("hidden");
+        } else {
+          $("detailPhoneText").textContent = "";
+          phoneRow.classList.add("hidden");
+        }
 
         // Cập nhật 4 nút đổi chặng
         document.querySelectorAll("#stageButtonsGrid .stage-btn").forEach((btn) => {
@@ -1627,6 +1998,323 @@
         btn.addEventListener("click", () => {
           updateBagStatus(btn.dataset.status, btn);
         });
+      });
+
+      // ---------------------------------------------------------------------
+      // Quét QR bằng Camera (html5-qrcode)
+      // ---------------------------------------------------------------------
+      async function closeQrScanner() {
+        const scannerBox = $("qrScannerBox");
+        if (html5QrCode) {
+          try {
+            await html5QrCode.stop();
+          } catch {
+            // Bỏ qua nếu camera đã dừng trước đó
+          }
+          try {
+            await html5QrCode.clear();
+          } catch {
+            // Bỏ qua lỗi dọn khung DOM
+          }
+          html5QrCode = null;
+        }
+        isScannerOpen = false;
+        scannerBox.classList.add("hidden");
+      }
+
+      async function handleQrDecoded(decodedText) {
+        if (isHandlingScan) return;
+        isHandlingScan = true;
+
+        try {
+          const normalized = String(decodedText || "").trim().toUpperCase();
+          if (!/^LT-\d+$/.test(normalized)) {
+            const now = Date.now();
+            if (now - lastInvalidScanToastAt > 1800) {
+              lastInvalidScanToastAt = now;
+              showToast("Mã QR không thuộc hệ thống AeroCheck", "warn");
+            }
+            return;
+          }
+
+          await closeQrScanner();
+          $("searchShortIdInput").value = normalized;
+          await openBagDetail(normalized, $("searchBagBtn"));
+        } finally {
+          isHandlingScan = false;
+        }
+      }
+
+      async function openQrScanner() {
+        if (isScannerOpen) {
+          await closeQrScanner();
+          return;
+        }
+
+        if (typeof window.Html5Qrcode === "undefined") {
+          showToast("Không tải được thư viện quét QR. Vui lòng kiểm tra kết nối mạng.", "error");
+          return;
+        }
+
+        const openBtn = $("openQrScannerBtn");
+        const btnLabel = openBtn.querySelector("span");
+        openBtn.disabled = true;
+        btnLabel.textContent = "Đang xử lý...";
+
+        const scannerBox = $("qrScannerBox");
+        scannerBox.classList.remove("hidden");
+
+        try {
+          html5QrCode = new window.Html5Qrcode("qrReader");
+          isHandlingScan = false;
+          await html5QrCode.start(
+            { facingMode: "environment" },
+            { fps: 10, qrbox: { width: 220, height: 220 } },
+            (decodedText) => {
+              handleQrDecoded(decodedText);
+            },
+            () => {}
+          );
+          isScannerOpen = true;
+        } catch {
+          await closeQrScanner();
+          showToast("Không mở được camera. Vui lòng cấp quyền camera hoặc nhập mã thủ công.", "error");
+        } finally {
+          openBtn.disabled = false;
+          btnLabel.textContent = "Quét QR";
+        }
+      }
+
+      $("openQrScannerBtn").addEventListener("click", openQrScanner);
+      $("closeQrScannerBtn").addEventListener("click", closeQrScanner);
+      window.addEventListener("beforeunload", () => {
+        if (isScannerOpen) closeQrScanner();
+      });
+
+      // ---------------------------------------------------------------------
+      // Assisted Check-in (Tạo hộ khách không dùng ĐT) + Nén ảnh Canvas <= 200KB
+      // ---------------------------------------------------------------------
+      function estimateBase64Bytes(dataUrl) {
+        const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+        return Math.ceil(base64.length * 0.75);
+      }
+
+      function compressImageToJpegBase64(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error("Không đọc được file ảnh"));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error("Ảnh không hợp lệ"));
+            img.onload = () => {
+              const canvas = document.createElement("canvas");
+              const ctx = canvas.getContext("2d");
+
+              let width = img.naturalWidth || img.width;
+              let height = img.naturalHeight || img.height;
+
+              // Resize cạnh dài tối đa 1024px
+              const maxSide = 1024;
+              if (Math.max(width, height) > maxSide) {
+                const ratio = maxSide / Math.max(width, height);
+                width = Math.round(width * ratio);
+                height = Math.round(height * ratio);
+              }
+
+              let dataUrl = "";
+              let byteSize = Infinity;
+              const maxResizeSteps = 3;
+
+              // Giảm quality từ 0.8 xuống 0.3; nếu vẫn > 200KB thì thu nhỏ 80% (tối đa 3 lần)
+              for (let resizeCount = 0; resizeCount <= maxResizeSteps; resizeCount++) {
+                canvas.width = Math.max(160, Math.round(width));
+                canvas.height = Math.max(160, Math.round(height));
+                ctx.fillStyle = "#FFFFFF";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                for (let quality = 0.8; quality >= 0.29; quality = Number((quality - 0.1).toFixed(1))) {
+                  dataUrl = canvas.toDataURL("image/jpeg", quality);
+                  byteSize = estimateBase64Bytes(dataUrl);
+                  if (byteSize <= MAX_PHOTO_BYTES) {
+                    resolve({ dataUrl, byteSize });
+                    return;
+                  }
+                }
+
+                if (resizeCount < maxResizeSteps) {
+                  width = Math.round(width * 0.8);
+                  height = Math.round(height * 0.8);
+                }
+              }
+
+              resolve({ dataUrl, byteSize });
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function resetAssistedForm() {
+        $("assistedFlightInput").value = "";
+        $("assistedPhoneInput").value = "";
+        $("assistedPhotoInput").value = "";
+        assistedPhotoBase64 = null;
+        $("assistedPhotoThumb").classList.add("hidden");
+        $("assistedPhotoThumb").removeAttribute("src");
+        $("assistedClearPhotoBtn").classList.add("hidden");
+        $("assistedPhotoMeta").textContent = "Chưa chọn ảnh";
+      }
+
+      $("openAssistedBtn").addEventListener("click", () => {
+        const panel = $("assistedPanel");
+        panel.classList.toggle("hidden");
+        if (!panel.classList.contains("hidden")) {
+          $("assistedFlightInput").focus();
+        }
+      });
+
+      $("closeAssistedBtn").addEventListener("click", () => {
+        $("assistedPanel").classList.add("hidden");
+      });
+
+      $("assistedResetBtn").addEventListener("click", resetAssistedForm);
+
+      $("assistedFlightInput").addEventListener("input", (event) => {
+        const start = event.target.selectionStart;
+        const upper = event.target.value.toUpperCase();
+        if (event.target.value !== upper) {
+          event.target.value = upper;
+          if (start !== null) event.target.setSelectionRange(start, start);
+        }
+      });
+
+      $("assistedPickPhotoBtn").addEventListener("click", () => {
+        $("assistedPhotoInput").click();
+      });
+
+      $("assistedClearPhotoBtn").addEventListener("click", () => {
+        $("assistedPhotoInput").value = "";
+        assistedPhotoBase64 = null;
+        $("assistedPhotoThumb").classList.add("hidden");
+        $("assistedPhotoThumb").removeAttribute("src");
+        $("assistedClearPhotoBtn").classList.add("hidden");
+        $("assistedPhotoMeta").textContent = "Chưa chọn ảnh";
+      });
+
+      $("assistedPhotoInput").addEventListener("change", async (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+
+        isCompressingAssistedPhoto = true;
+        $("assistedSubmitBtn").disabled = true;
+        $("assistedPhotoMeta").textContent = "Đang xử lý...";
+
+        try {
+          const { dataUrl, byteSize } = await compressImageToJpegBase64(file);
+          assistedPhotoBase64 = dataUrl;
+          $("assistedPhotoThumb").src = dataUrl;
+          $("assistedPhotoThumb").classList.remove("hidden");
+          $("assistedClearPhotoBtn").classList.remove("hidden");
+          const kb = Math.max(1, Math.round(byteSize / 1024));
+          $("assistedPhotoMeta").textContent = `Đã nén: ${kb} KB (≤ 200KB)`;
+        } catch {
+          assistedPhotoBase64 = null;
+          $("assistedPhotoMeta").textContent = "Chưa chọn ảnh";
+          showToast("Không xử lý được ảnh vali, vui lòng thử ảnh khác.", "error");
+        } finally {
+          isCompressingAssistedPhoto = false;
+          $("assistedSubmitBtn").disabled = false;
+        }
+      });
+
+      $("assistedForm").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (isSubmittingAssisted || isCompressingAssistedPhoto) return;
+
+        const flightNo = $("assistedFlightInput").value.trim().toUpperCase();
+        if (!flightNo) {
+          showToast("Vui lòng nhập mã chuyến bay (VD: VN123).", "warn");
+          $("assistedFlightInput").focus();
+          return;
+        }
+
+        const rawPhone = $("assistedPhoneInput").value.replace(/\s+/g, "");
+        if (rawPhone) {
+          const digitCount = (rawPhone.match(/\d/g) || []).length;
+          if (rawPhone.length > 20 || !/^[0-9+-]+$/.test(rawPhone) || digitCount < 9) {
+            showToast("SĐT liên hệ không hợp lệ (chỉ gồm số, +, -; tối thiểu 9 chữ số, tối đa 20 ký tự).", "warn");
+            $("assistedPhoneInput").focus();
+            return;
+          }
+        }
+
+        isSubmittingAssisted = true;
+        const submitBtn = $("assistedSubmitBtn");
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Đang xử lý...";
+
+        try {
+          const response = await fetch(`${API_BASE}/api/bags`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              flight_no: flightNo,
+              photo_base64: assistedPhotoBase64,
+              contact_phone: rawPhone || null
+            })
+          });
+
+          if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error(err.detail || `Không tạo được hồ sơ (HTTP ${response.status}).`);
+          }
+
+          const createdBag = await response.json();
+          resetAssistedForm();
+          $("assistedPanel").classList.add("hidden");
+
+          selectedBagDetail = createdBag;
+          renderDetailPanel();
+          await fetchBagsList({ manual: false });
+          showToast(`Đã cấp mã ${createdBag.short_id}. Sẵn sàng in phiếu giấy cho hành khách!`, "success");
+        } catch (err) {
+          showToast(err.message || "Lỗi kết nối máy chủ khi tạo hồ sơ hộ khách.", "error");
+        } finally {
+          isSubmittingAssisted = false;
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Tạo hồ sơ & Cấp mã";
+        }
+      });
+
+      // ---------------------------------------------------------------------
+      // In phiếu giấy (QR + Ảnh vali gốc, KHÔNG in SĐT)
+      // ---------------------------------------------------------------------
+      $("printSlipBtn").addEventListener("click", () => {
+        if (!selectedBagDetail) return;
+        const bag = selectedBagDetail;
+
+        $("printSlipFlight").textContent = `Chuyến bay: ${bag.flight_no || "—"}`;
+        $("printSlipCode").textContent = bag.short_id || "";
+        $("printSlipQr").src = bag.qr_base64 || "";
+
+        const photoWrap = $("printSlipPhotoWrap");
+        photoWrap.replaceChildren();
+        if (bag.photo_base64) {
+          const img = document.createElement("img");
+          img.className = "print-slip-photo";
+          img.src = bag.photo_base64;
+          img.alt = `Ảnh vali ${bag.short_id}`;
+          photoWrap.appendChild(img);
+        } else {
+          const box = document.createElement("div");
+          box.className = "print-slip-no-photo";
+          box.textContent = "Chưa có ảnh đối chiếu";
+          photoWrap.appendChild(box);
+        }
+
+        window.print();
       });
 
       // Khởi chạy ban đầu

@@ -271,6 +271,64 @@
       background-color: #FEE2E2;
     }
 
+    .btn-success {
+      background-color: var(--green);
+      color: #FFFFFF;
+    }
+
+    .btn-success:hover:not(:disabled) {
+      background-color: #15803D;
+    }
+
+    .confirm-drawer {
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background-color: var(--green-bg);
+      border: 1.5px solid var(--green-border);
+    }
+
+    .delivered-banner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background-color: var(--green-bg);
+      border: 1.5px solid var(--green-border);
+      color: #15803D;
+      font-size: 16px;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .reason-btn {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--red-border);
+      background-color: #FFFFFF;
+      color: #991B1B;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), opacity 150ms var(--ease);
+    }
+
+    .reason-btn:hover:not(:disabled) {
+      background-color: #FEE2E2;
+      border-color: var(--red);
+    }
+
+    .reason-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     .btn-sm {
       min-height: 44px;
       font-size: 14px;
@@ -1024,6 +1082,9 @@
             <div class="qr-frame">
               <img id="createdQrImg" class="qr-img" alt="Mã QR hành lý" />
             </div>
+            <p class="privacy-note" style="font-weight:700;color:var(--brand);margin-bottom:6px;">
+              Xuất trình mã này tại quầy Check-in để nhân viên dán tem &amp; xác nhận ký gửi.
+            </p>
             <p class="privacy-note">
               Mã QR bảo mật chỉ chứa mã hành lý, không lưu tên hay số điện thoại.
             </p>
@@ -1113,37 +1174,58 @@
             </div>
           </div>
 
-          <!-- Cảnh báo lấy nhầm / mất dấu -->
+          <!-- Thao tác nhận đồ & Cảnh báo mất dấu / lấy nhầm -->
           <div class="card">
-            <button type="button" id="toggleAlertDrawerBtn" class="btn btn-danger-outline">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
-                <line x1="12" x2="12" y1="9" y2="13"/>
-                <line x1="12" x2="12.01" y1="17" y2="17"/>
+            <div id="deliveredBanner" class="delivered-banner hidden" role="status">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"/>
               </svg>
-              <span>Báo lấy nhầm / Mất dấu</span>
-            </button>
+              <span>Hành lý đã được nhận đúng chủ.</span>
+            </div>
 
-            <div id="alertDrawer" class="alert-drawer hidden">
-              <p style="margin:0 0 10px;font-size:14px;font-weight:700;color:#991B1B;">
-                Chọn nhanh hoặc nhập tình trạng hành lý:
+            <div id="trackActionButtons" class="stack-gap">
+              <button type="button" id="openConfirmReceiveBtn" class="btn btn-success hidden">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 6 9 17l-5-5"/>
+                </svg>
+                <span>Tôi đã nhận đúng vali</span>
+              </button>
+
+              <button type="button" id="toggleAlertDrawerBtn" class="btn btn-danger">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                  <line x1="12" x2="12" y1="9" y2="13"/>
+                  <line x1="12" x2="12.01" y1="17" y2="17"/>
+                </svg>
+                <span>Báo mất dấu / Lấy nhầm</span>
+              </button>
+            </div>
+
+            <!-- Khung xác nhận nhận đúng vali ngay trong trang -->
+            <div id="confirmReceiveDrawer" class="confirm-drawer hidden" role="region" aria-live="polite">
+              <p style="margin:0 0 12px;font-size:15px;font-weight:800;color:#15803D;">
+                Xác nhận bạn đã cầm đúng vali?
               </p>
-              <div class="chip-list" style="margin-bottom:10px;">
-                <button type="button" class="chip-btn alert-preset" data-msg="Nghi có hành khách lấy nhầm vali tại băng chuyền">Nghi lấy nhầm</button>
-                <button type="button" class="chip-btn alert-preset" data-msg="Chưa thấy vali ra băng chuyền, cần hỗ trợ tìm kiếm">Mất dấu vali</button>
-              </div>
-              <input
-                type="text"
-                id="alertMessageInput"
-                class="input"
-                placeholder="VD: Chưa thấy vali tại băng chuyền số 2..."
-                maxlength="300"
-                style="margin-bottom:10px;font-size:15px;"
-              />
               <div style="display:flex;gap:8px;">
-                <button type="button" id="cancelAlertBtn" class="btn btn-secondary btn-sm" style="flex:1;">Đóng</button>
-                <button type="button" id="sendAlertBtn" class="btn btn-danger btn-sm" style="flex:2;">Gửi cảnh báo ngay</button>
+                <button type="button" id="cancelReceiveBtn" class="btn btn-secondary btn-sm" style="flex:1;">Hủy</button>
+                <button type="button" id="confirmReceiveBtn" class="btn btn-success btn-sm" style="flex:2;">Xác nhận</button>
               </div>
+            </div>
+
+            <!-- Khung chọn nhanh 2 lý do báo mất dấu / lấy nhầm (1 chạm) -->
+            <div id="alertDrawer" class="alert-drawer hidden" role="region" aria-live="polite">
+              <p style="margin:0 0 10px;font-size:14px;font-weight:800;color:#991B1B;">
+                Chạm chọn lý do cần hỗ trợ ngay:
+              </p>
+              <div class="stack-gap" style="margin-bottom:10px;">
+                <button type="button" class="reason-btn alert-reason-btn" data-reason="Chưa thấy trên băng chuyền">
+                  Chưa thấy trên băng chuyền
+                </button>
+                <button type="button" class="reason-btn alert-reason-btn" data-reason="Nghi bị người khác lấy nhầm">
+                  Nghi bị người khác lấy nhầm
+                </button>
+              </div>
+              <button type="button" id="cancelAlertBtn" class="btn btn-secondary btn-sm">Đóng</button>
             </div>
 
             <div id="trackAlertsList" class="alert-list hidden"></div>
@@ -1672,12 +1754,19 @@
       const trackPhotoBox = $("trackPhotoBox");
       const trackQrImg = $("trackQrImg");
 
+      const deliveredBanner = $("deliveredBanner");
+      const trackActionButtons = $("trackActionButtons");
+      const openConfirmReceiveBtn = $("openConfirmReceiveBtn");
+      const confirmReceiveDrawer = $("confirmReceiveDrawer");
+      const cancelReceiveBtn = $("cancelReceiveBtn");
+      const confirmReceiveBtn = $("confirmReceiveBtn");
+
       const toggleAlertDrawerBtn = $("toggleAlertDrawerBtn");
       const alertDrawer = $("alertDrawer");
-      const alertMessageInput = $("alertMessageInput");
       const cancelAlertBtn = $("cancelAlertBtn");
-      const sendAlertBtn = $("sendAlertBtn");
       const trackAlertsList = $("trackAlertsList");
+      let isSendingAlert = false;
+      let isConfirmingReceive = false;
 
       function renderSavedChips() {
         const savedBags = readOfflineBags();
@@ -1810,9 +1899,17 @@
           trackQrImg.removeAttribute("src");
         }
 
-        // Đóng drawer cảnh báo khi đổi mã
+        // Cập nhật nút thao tác theo chặng hành lý
+        const isDelivered = bag.status === "DELIVERED";
+        const isCarousel = bag.status === "CAROUSEL";
+
+        deliveredBanner.classList.toggle("hidden", !isDelivered);
+        trackActionButtons.classList.toggle("hidden", isDelivered);
+        openConfirmReceiveBtn.classList.toggle("hidden", !isCarousel);
+
+        // Đóng các drawer khi đổi mã hoặc cập nhật trạng thái
+        confirmReceiveDrawer.classList.add("hidden");
         alertDrawer.classList.add("hidden");
-        alertMessageInput.value = "";
         renderTrackAlerts(bag.alerts || []);
 
         trackResultWrap.classList.remove("hidden");
@@ -1894,44 +1991,36 @@
         });
       });
 
-      // Cảnh báo lấy nhầm / mất dấu
-      toggleAlertDrawerBtn.addEventListener("click", () => {
-        alertDrawer.classList.toggle("hidden");
-        if (!alertDrawer.classList.contains("hidden")) {
-          alertMessageInput.focus();
-        }
-      });
-
-      cancelAlertBtn.addEventListener("click", () => {
+      // Xác nhận đã nhận đúng vali (chặng CAROUSEL -> DELIVERED)
+      openConfirmReceiveBtn.addEventListener("click", () => {
         alertDrawer.classList.add("hidden");
+        confirmReceiveDrawer.classList.toggle("hidden");
       });
 
-      document.querySelectorAll(".alert-preset").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          alertMessageInput.value = btn.dataset.msg || "";
-          alertMessageInput.focus();
-        });
+      cancelReceiveBtn.addEventListener("click", () => {
+        confirmReceiveDrawer.classList.add("hidden");
       });
 
-      sendAlertBtn.addEventListener("click", async () => {
-        if (sendAlertBtn.disabled || !activeTrackBag || !activeTrackBag.short_id) return;
-        const message = alertMessageInput.value.trim() || "Hành khách báo nghi lấy nhầm hoặc mất dấu hành lý.";
+      confirmReceiveBtn.addEventListener("click", async () => {
+        if (isConfirmingReceive || !activeTrackBag || !activeTrackBag.short_id) return;
 
         if (!navigator.onLine) {
-          showToast("Thiết bị đang ngoại tuyến (Offline), chưa thể gửi cảnh báo. Vui lòng báo trực tiếp nhân viên sân bay.", "error");
+          showToast("Thiết bị đang ngoại tuyến (Offline), chưa thể xác nhận nhận hành lý lên máy chủ.", "error");
           return;
         }
 
-        sendAlertBtn.disabled = true;
-        sendAlertBtn.textContent = "Đang xử lý...";
+        isConfirmingReceive = true;
+        confirmReceiveBtn.disabled = true;
+        cancelReceiveBtn.disabled = true;
+        confirmReceiveBtn.textContent = "Đang xử lý...";
 
         try {
           const response = await fetch(
-            `${API_BASE}/api/bags/${encodeURIComponent(activeTrackBag.short_id)}/alert`,
+            `${API_BASE}/api/bags/${encodeURIComponent(activeTrackBag.short_id)}/status`,
             {
-              method: "POST",
+              method: "PATCH",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ message })
+              body: JSON.stringify({ status: "DELIVERED" })
             }
           );
 
@@ -1940,27 +2029,93 @@
             throw new Error(err.detail || `Máy chủ báo lỗi (HTTP ${response.status}).`);
           }
 
-          const data = await response.json();
-          const newAlert = data.alert || { message, created_at: new Date().toISOString() };
-          activeTrackBag.alerts = [...(activeTrackBag.alerts || []), newAlert];
-
-          if (getBagOffline(activeTrackBag.short_id)) {
-            saveBagOffline(activeTrackBag);
+          const updatedBag = await response.json();
+          if (!updatedBag.photo_base64 && activeTrackBag.photo_base64) {
+            updatedBag.photo_base64 = activeTrackBag.photo_base64;
           }
 
-          renderTrackAlerts(activeTrackBag.alerts);
-          alertDrawer.classList.add("hidden");
-          alertMessageInput.value = "";
-          showToast("Đã gửi cảnh báo đến nhân viên sân bay!", "success");
+          // Cập nhật lại status trong key aerocheck_bags ở localStorage
+          saveBagOffline(updatedBag);
+          renderTrackBag(updatedBag, false);
+          showToast("Đã xác nhận nhận hành lý thành công!", "success");
         } catch (err) {
           const detail = !navigator.onLine
-            ? "Mất kết nối mạng (Offline), chưa gửi được cảnh báo."
-            : (err.message || "Không kết nối được máy chủ, chưa gửi được cảnh báo.");
-          showToast(`${detail} Vui lòng thử lại hoặc báo trực tiếp nhân viên.`, "error");
+            ? "Mất kết nối mạng (Offline), chưa xác nhận được trạng thái."
+            : (err.message || "Không kết nối được máy chủ, chưa xác nhận được trạng thái.");
+          showToast(detail, "error");
         } finally {
-          sendAlertBtn.disabled = false;
-          sendAlertBtn.textContent = "Gửi cảnh báo ngay";
+          isConfirmingReceive = false;
+          confirmReceiveBtn.disabled = false;
+          cancelReceiveBtn.disabled = false;
+          confirmReceiveBtn.textContent = "Xác nhận";
         }
+      });
+
+      // Cảnh báo mất dấu / lấy nhầm (chọn nhanh 2 lý do 1 chạm)
+      toggleAlertDrawerBtn.addEventListener("click", () => {
+        confirmReceiveDrawer.classList.add("hidden");
+        alertDrawer.classList.toggle("hidden");
+      });
+
+      cancelAlertBtn.addEventListener("click", () => {
+        alertDrawer.classList.add("hidden");
+      });
+
+      const alertReasonBtns = document.querySelectorAll(".alert-reason-btn");
+      alertReasonBtns.forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (isSendingAlert || !activeTrackBag || !activeTrackBag.short_id) return;
+          const reason = btn.dataset.reason || "Chưa thấy trên băng chuyền";
+
+          if (!navigator.onLine) {
+            showToast("Thiết bị đang ngoại tuyến (Offline), chưa thể gửi cảnh báo. Vui lòng báo trực tiếp nhân viên sân bay.", "error");
+            return;
+          }
+
+          isSendingAlert = true;
+          const originalLabel = btn.textContent.trim();
+          alertReasonBtns.forEach((b) => { b.disabled = true; });
+          cancelAlertBtn.disabled = true;
+          btn.textContent = "Đang xử lý...";
+
+          try {
+            const response = await fetch(
+              `${API_BASE}/api/bags/${encodeURIComponent(activeTrackBag.short_id)}/alert`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ message: reason })
+              }
+            );
+
+            if (!response.ok) {
+              const err = await response.json().catch(() => ({}));
+              throw new Error(err.detail || `Máy chủ báo lỗi (HTTP ${response.status}).`);
+            }
+
+            const data = await response.json();
+            const newAlert = data.alert || { message: reason, created_at: new Date().toISOString() };
+            activeTrackBag.alerts = [...(activeTrackBag.alerts || []), newAlert];
+
+            if (getBagOffline(activeTrackBag.short_id)) {
+              saveBagOffline(activeTrackBag);
+            }
+
+            renderTrackAlerts(activeTrackBag.alerts);
+            alertDrawer.classList.add("hidden");
+            showToast("Đã gửi cảnh báo đến nhân viên sân bay!", "success");
+          } catch (err) {
+            const detail = !navigator.onLine
+              ? "Mất kết nối mạng (Offline), chưa gửi được cảnh báo."
+              : (err.message || "Không kết nối được máy chủ, chưa gửi được cảnh báo.");
+            showToast(`${detail} Vui lòng thử lại hoặc báo trực tiếp nhân viên.`, "error");
+          } finally {
+            isSendingAlert = false;
+            alertReasonBtns.forEach((b) => { b.disabled = false; });
+            cancelAlertBtn.disabled = false;
+            btn.textContent = originalLabel;
+          }
+        });
       });
 
       // Khởi tạo ban đầu
