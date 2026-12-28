@@ -11,7 +11,7 @@ import unicodedata
 import urllib.error
 import urllib.request
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Literal, Optional
 
@@ -36,6 +36,7 @@ load_dotenv(BASE_DIR / ".env")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
 SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
 AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
+FLIGHT_API_KEY = os.getenv("FLIGHT_API_KEY", "").strip()
 
 _raw_admin_pin = os.getenv("ADMIN_PIN", "").strip()
 if not _raw_admin_pin:
@@ -73,6 +74,7 @@ else:
 # Hằng số & Pydantic Schemas (tuân thủ tuyệt đối GEMINI.md)
 # ---------------------------------------------------------------------------
 BagStatus = Literal["CHECKED_IN", "SCREENING", "CAROUSEL", "DELIVERED"]
+FlightStatus = Literal["ON_TIME", "DELAYED", "BOARDING", "LANDED", "CANCELLED"]
 ScanLevel = Literal["GREEN", "YELLOW", "RED"]
 
 MAX_PHOTO_BYTES = 200 * 1024  # 200KB
@@ -91,9 +93,37 @@ class ScanItemResponse(BaseModel):
 class AirlineRuleItem(BaseModel):
     code: str
     name: str
+    region: str
+    supports_domestic: bool
+    summary: str
     carry_on_summary: str
     security_note: str
     disclaimer: str
+
+
+class FlightResponse(BaseModel):
+    flight_no: str
+    airline_code: str
+    origin_or_dest: str
+    scheduled_time: str
+    estimated_time: str
+    gate: str
+    belt: str
+    status: FlightStatus
+    updated_at: Optional[str] = None
+    source: str = "internal"
+
+
+class FlightScheduleUpdateRequest(BaseModel):
+    status: Optional[FlightStatus] = None
+    gate: Optional[str] = Field(default=None, max_length=16)
+    belt: Optional[str] = Field(default=None, max_length=16)
+    estimated_time: Optional[str] = None
+    sync_bags_to_carousel: bool = False
+
+
+class FlightScheduleUpdateResponse(FlightResponse):
+    updated_bags_count: int = 0
 
 
 class BagCreateRequest(BaseModel):
@@ -645,7 +675,7 @@ def _to_bag_response(record: dict[str, Any], include_contact_phone: bool = False
 
 
 # ---------------------------------------------------------------------------
-# Quy định hành lý tham khảo theo hãng bay Việt Nam (hạng Phổ thông tiêu chuẩn)
+# Quy định hành lý tham khảo theo hãng bay Việt Nam & Quốc tế (Phổ thông)
 # ---------------------------------------------------------------------------
 AIRLINE_DISCLAIMER = (
     "Thông tin tham khảo theo hạng Phổ thông tiêu chuẩn — vui lòng đối chiếu lại trên vé và hướng dẫn của an ninh sân bay."
@@ -654,43 +684,343 @@ GENERAL_SECURITY_NOTE = (
     "Quy định an ninh chung (CAAV): Pin sạc dự phòng chỉ mang xách tay, không ký gửi; vật sắc nhọn và chất dễ cháy bị cấm mang lên khoang hành khách."
 )
 
-AIRLINE_RULES: dict[str, dict[str, str]] = {
-    "VN": {
-        "code": "VN",
-        "name": "Vietnam Airlines",
-        "carry_on_summary": "Xách tay 10–12kg (tùy hạng vé), lưu ý kích thước chuẩn.",
+
+def _make_airline_rule(
+    code: str, name: str, region: str, supports_domestic: bool, summary: str
+) -> dict[str, Any]:
+    return {
+        "code": code,
+        "name": name,
+        "region": region,
+        "supports_domestic": supports_domestic,
+        "summary": summary,
+        "carry_on_summary": summary,
         "security_note": GENERAL_SECURITY_NOTE,
         "disclaimer": AIRLINE_DISCLAIMER,
-    },
-    "VJ": {
-        "code": "VJ",
-        "name": "Vietjet Air",
-        "carry_on_summary": "Xách tay 7kg (56x36x23cm), thường kiểm tra chặt cân nặng và kích thước tại cửa lên tàu.",
-        "security_note": GENERAL_SECURITY_NOTE,
-        "disclaimer": AIRLINE_DISCLAIMER,
-    },
-    "QH": {
-        "code": "QH",
-        "name": "Bamboo Airways",
-        "carry_on_summary": "Xách tay 7kg (Phổ thông), pin sạc dự phòng bắt buộc để xách tay.",
-        "security_note": GENERAL_SECURITY_NOTE,
-        "disclaimer": AIRLINE_DISCLAIMER,
-    },
-    "VU": {
-        "code": "VU",
-        "name": "Vietravel Airlines",
-        "carry_on_summary": "Xách tay 7kg, chú ý quy định kích thước xách tay gọn nhẹ.",
-        "security_note": GENERAL_SECURITY_NOTE,
-        "disclaimer": AIRLINE_DISCLAIMER,
-    },
-    "OTHER": {
-        "code": "OTHER",
-        "name": "Hãng khác (Chung)",
-        "carry_on_summary": "Áp dụng quy định an ninh hàng không chung của Cục Hàng không Việt Nam (CAAV).",
-        "security_note": GENERAL_SECURITY_NOTE,
-        "disclaimer": AIRLINE_DISCLAIMER,
-    },
+    }
+
+
+AIRLINE_RULES: dict[str, dict[str, Any]] = {
+    # Nhóm hãng hàng không Việt Nam
+    "VN": _make_airline_rule(
+        "VN",
+        "Vietnam Airlines",
+        "VN",
+        True,
+        "Xách tay 10–12kg (tùy hạng vé), lưu ý kích thước chuẩn.",
+    ),
+    "VJ": _make_airline_rule(
+        "VJ",
+        "Vietjet Air",
+        "VN",
+        True,
+        "Xách tay 7kg (56x36x23cm), thường kiểm tra chặt cân nặng và kích thước tại cửa lên tàu.",
+    ),
+    "QH": _make_airline_rule(
+        "QH",
+        "Bamboo Airways",
+        "VN",
+        True,
+        "Xách tay 7kg (Phổ thông), pin sạc dự phòng bắt buộc để xách tay.",
+    ),
+    "VU": _make_airline_rule(
+        "VU",
+        "Vietravel Airlines",
+        "VN",
+        True,
+        "Xách tay 7kg, chú ý quy định kích thước xách tay gọn nhẹ.",
+    ),
+    "BL": _make_airline_rule(
+        "BL",
+        "Pacific Airlines",
+        "VN",
+        True,
+        "Xách tay 7kg (56x36x23cm), tuân thủ quy định an ninh hàng không chung.",
+    ),
+    # Nhóm hãng hàng không quốc tế
+    "SQ": _make_airline_rule(
+        "SQ",
+        "Singapore Airlines",
+        "INTL",
+        False,
+        "Xách tay 7kg (Phổ thông), tuân thủ giới hạn chất lỏng quốc tế ≤ 100ml/chai.",
+    ),
+    "KE": _make_airline_rule(
+        "KE",
+        "Korean Air",
+        "INTL",
+        False,
+        "Xách tay 10kg (tổng 3 chiều ≤ 115cm), pin lithium chỉ được để xách tay.",
+    ),
+    "OZ": _make_airline_rule(
+        "OZ",
+        "Asiana Airlines",
+        "INTL",
+        False,
+        "Xách tay 10kg (Phổ thông), chất lỏng xách tay ≤ 100ml/chai (tổng ≤ 1L).",
+    ),
+    "AK": _make_airline_rule(
+        "AK",
+        "AirAsia",
+        "INTL",
+        False,
+        "Xách tay 7kg (56x36x23cm), kiểm tra chặt cân nặng hành lý tại cổng lên máy bay.",
+    ),
+    "CX": _make_airline_rule(
+        "CX",
+        "Cathay Pacific",
+        "INTL",
+        False,
+        "Xách tay 7kg (Phổ thông), pin sạc dự phòng bắt buộc mang theo xách tay.",
+    ),
+    "BR": _make_airline_rule(
+        "BR",
+        "EVA Air",
+        "INTL",
+        False,
+        "Xách tay 7kg (56x36x23cm), tuân thủ giới hạn chất lỏng quốc tế ≤ 100ml/chai.",
+    ),
+    "CI": _make_airline_rule(
+        "CI",
+        "China Airlines",
+        "INTL",
+        False,
+        "Xách tay 7kg (56x36x23cm), không để pin dự phòng trong hành lý ký gửi.",
+    ),
+    "NH": _make_airline_rule(
+        "NH",
+        "ANA (All Nippon Airways)",
+        "INTL",
+        False,
+        "Xách tay 10kg (tổng 3 chiều ≤ 115cm), áp dụng quy định an ninh quốc tế.",
+    ),
+    "TG": _make_airline_rule(
+        "TG",
+        "Thai Airways",
+        "INTL",
+        False,
+        "Xách tay 7kg (56x45x25cm), chất lỏng xách tay ≤ 100ml/chai trong túi zip.",
+    ),
+    # Chung
+    "OTHER": _make_airline_rule(
+        "OTHER",
+        "Hãng khác (Chung)",
+        "OTHER",
+        True,
+        "Áp dụng quy định an ninh hàng không chung của Cục Hàng không Việt Nam (CAAV).",
+    ),
 }
+
+
+# ---------------------------------------------------------------------------
+# Hệ thống Lịch bay trực quan Hybrid (Sân bay Long Thành - LTH)
+# ---------------------------------------------------------------------------
+def _build_default_flights() -> dict[str, dict[str, Any]]:
+    base_utc = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+    now_iso = base_utc.isoformat()
+    specs = [
+        ("VN123", "VN", "Hà Nội", 45, 45, "A2", "02", "ON_TIME"),
+        ("VJ456", "VJ", "Đà Nẵng", 75, 110, "B5", "01", "DELAYED"),
+        ("SQ178", "SQ", "Singapore", 20, 20, "C1", "04", "BOARDING"),
+        ("KE472", "KE", "Seoul", -25, -20, "C4", "03", "LANDED"),
+        ("QH204", "QH", "Phú Quốc", 120, 120, "A5", "02", "ON_TIME"),
+    ]
+    flights: dict[str, dict[str, Any]] = {}
+    for code, airline, route, sched_min, est_min, gate, belt, status in specs:
+        flights[code] = {
+            "flight_no": code,
+            "airline_code": airline,
+            "origin_or_dest": route,
+            "scheduled_time": (base_utc + timedelta(minutes=sched_min)).isoformat(),
+            "estimated_time": (base_utc + timedelta(minutes=est_min)).isoformat(),
+            "gate": gate,
+            "belt": belt,
+            "status": status,
+            "updated_at": now_iso,
+        }
+    return flights
+
+
+DEFAULT_FLIGHTS: dict[str, dict[str, Any]] = _build_default_flights()
+MOCK_FLIGHTS: dict[str, dict[str, Any]] = {k: dict(v) for k, v in DEFAULT_FLIGHTS.items()}
+
+SUPABASE_FLIGHT_COLUMNS = (
+    "flight_no, airline_code, origin_or_dest, scheduled_time, estimated_time, gate, belt, status, updated_at"
+)
+
+
+def _normalize_flight_record(row: dict[str, Any], source: str = "internal") -> dict[str, Any]:
+    now_iso = _now_iso()
+    status_raw = str(row.get("status") or "ON_TIME").strip().upper()
+    if status_raw not in ("ON_TIME", "DELAYED", "BOARDING", "LANDED", "CANCELLED"):
+        status_raw = "ON_TIME"
+    return {
+        "flight_no": str(row.get("flight_no") or "").strip().upper(),
+        "airline_code": str(row.get("airline_code") or "OTHER").strip().upper(),
+        "origin_or_dest": str(row.get("origin_or_dest") or "Long Thành (LTH)").strip(),
+        "scheduled_time": str(row.get("scheduled_time") or now_iso),
+        "estimated_time": str(row.get("estimated_time") or row.get("scheduled_time") or now_iso),
+        "gate": str(row.get("gate") or "—").strip(),
+        "belt": str(row.get("belt") or "—").strip(),
+        "status": status_raw,
+        "updated_at": str(row.get("updated_at") or now_iso),
+        "source": source,
+    }
+
+
+def _list_flight_records() -> list[dict[str, Any]]:
+    if USE_SUPABASE and supabase_client is not None:
+        try:
+            res = (
+                supabase_client.table("flights")
+                .select(SUPABASE_FLIGHT_COLUMNS)
+                .order("scheduled_time", desc=False)
+                .execute()
+            )
+            if res.data:
+                return [_normalize_flight_record(dict(r), source="supabase") for r in res.data]
+        except Exception as exc:
+            logger.warning(
+                "Không đọc được bảng flights trên Supabase (%s). Fallback sang DEFAULT_FLIGHTS in-memory.",
+                exc,
+            )
+    return [
+        _normalize_flight_record(dict(r), source="in_memory")
+        for r in sorted(MOCK_FLIGHTS.values(), key=lambda f: f["scheduled_time"])
+    ]
+
+
+def _get_internal_flight(flight_no: str) -> Optional[dict[str, Any]]:
+    code = flight_no.strip().upper()
+    if USE_SUPABASE and supabase_client is not None:
+        try:
+            res = (
+                supabase_client.table("flights")
+                .select(SUPABASE_FLIGHT_COLUMNS)
+                .eq("flight_no", code)
+                .limit(1)
+                .execute()
+            )
+            if res.data:
+                return _normalize_flight_record(dict(res.data[0]), source="supabase")
+        except Exception as exc:
+            logger.warning("Fallback lịch bay in-memory cho %s (%s).", code, exc)
+
+    if code in MOCK_FLIGHTS:
+        return _normalize_flight_record(dict(MOCK_FLIGHTS[code]), source="in_memory")
+    # Hỗ trợ đối chiếu linh hoạt nếu mã chuyến bay có dấu gạch ngang (VD: VN-123 -> VN123)
+    compact = code.replace("-", "")
+    for key, val in MOCK_FLIGHTS.items():
+        if key.replace("-", "") == compact:
+            return _normalize_flight_record(dict(val), source="in_memory")
+    return None
+
+
+def _fetch_live_flight_api(flight_no: str) -> Optional[dict[str, Any]]:
+    """Adapter gọi Live Flight API nếu có FLIGHT_API_KEY (AviationStack); lỗi/timeout trả None để fallback."""
+    if not FLIGHT_API_KEY:
+        return None
+    url = (
+        f"http://api.aviationstack.com/v1/flights?"
+        f"access_key={urllib.request.quote(FLIGHT_API_KEY)}&flight_iata={urllib.request.quote(flight_no)}"
+    )
+    req = urllib.request.Request(url, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        items = payload.get("data") or []
+        if not items:
+            return None
+        f = items[0]
+        raw_status = str(f.get("flight_status") or "").lower()
+        status_map = {
+            "scheduled": "ON_TIME",
+            "active": "BOARDING",
+            "landed": "LANDED",
+            "cancelled": "CANCELLED",
+            "incident": "DELAYED",
+            "diverted": "DELAYED",
+        }
+        arrival = f.get("arrival") or {}
+        departure = f.get("departure") or {}
+        airline_iata = (f.get("airline") or {}).get("iata") or flight_no[:2]
+        dest_name = arrival.get("airport") or departure.get("airport") or "Long Thành (LTH)"
+        sched = arrival.get("scheduled") or departure.get("scheduled") or _now_iso()
+        est = arrival.get("estimated") or departure.get("estimated") or sched
+        return _normalize_flight_record(
+            {
+                "flight_no": flight_no,
+                "airline_code": airline_iata,
+                "origin_or_dest": dest_name,
+                "scheduled_time": sched,
+                "estimated_time": est,
+                "gate": arrival.get("gate") or departure.get("gate") or "—",
+                "belt": arrival.get("baggage") or "—",
+                "status": status_map.get(raw_status, "ON_TIME"),
+                "updated_at": _now_iso(),
+            },
+            source="live_api",
+        )
+    except Exception as exc:
+        logger.warning("Live Flight API lỗi/timeout cho %s (%s). Fallback sang dữ liệu nội bộ.", flight_no, exc)
+        return None
+
+
+def get_flight_info(flight_no: str) -> Optional[dict[str, Any]]:
+    """Adapter Hybrid: ưu tiên Live API (nếu có FLIGHT_API_KEY), fallback Supabase/in-memory."""
+    code = flight_no.strip().upper()
+    if not code:
+        return None
+    live = _fetch_live_flight_api(code)
+    if live:
+        return live
+    return _get_internal_flight(code)
+
+
+def _update_flight_schedule_record(
+    flight_no: str,
+    status: Optional[FlightStatus],
+    gate: Optional[str],
+    belt: Optional[str],
+    estimated_time: Optional[str],
+) -> Optional[dict[str, Any]]:
+    code = flight_no.strip().upper()
+    existing = _get_internal_flight(code)
+    if not existing:
+        return None
+
+    now_iso = _now_iso()
+    updated_fields: dict[str, Any] = {"updated_at": now_iso}
+    if status is not None:
+        updated_fields["status"] = status
+    if gate is not None:
+        updated_fields["gate"] = gate.strip().upper() or "—"
+    if belt is not None:
+        updated_fields["belt"] = belt.strip().upper() or "—"
+    if estimated_time is not None and estimated_time.strip():
+        updated_fields["estimated_time"] = estimated_time.strip()
+
+    if USE_SUPABASE and supabase_client is not None:
+        try:
+            res = (
+                supabase_client.table("flights")
+                .update(updated_fields)
+                .eq("flight_no", existing["flight_no"])
+                .execute()
+            )
+            if res.data:
+                return _normalize_flight_record(dict(res.data[0]), source="supabase")
+        except Exception as exc:
+            logger.warning(
+                "Không cập nhật được bảng flights trên Supabase (%s). Cập nhật bản in-memory.",
+                exc,
+            )
+
+    target_key = existing["flight_no"]
+    if target_key not in MOCK_FLIGHTS:
+        MOCK_FLIGHTS[target_key] = dict(existing)
+    MOCK_FLIGHTS[target_key].update(updated_fields)
+    return _normalize_flight_record(dict(MOCK_FLIGHTS[target_key]), source="in_memory")
 
 
 def _normalize_airline(airline: Optional[str]) -> str:
@@ -993,8 +1323,63 @@ def update_flight_status(
 
 @app.get("/api/airlines", response_model=list[AirlineRuleItem])
 def list_airlines() -> list[AirlineRuleItem]:
-    """Trả về danh sách hãng bay kèm tóm tắt quy định hành lý xách tay tham khảo."""
+    """Trả về danh sách hãng bay (VN & Quốc tế) kèm region, supports_domestic và tóm tắt quy định."""
     return [AirlineRuleItem(**rule) for rule in AIRLINE_RULES.values()]
+
+
+@app.get("/api/flights", response_model=list[FlightResponse])
+def list_flights() -> list[FlightResponse]:
+    """Public: Danh sách toàn bộ lịch bay tại Sân bay Long Thành (LTH)."""
+    return [FlightResponse(**row) for row in _list_flight_records()]
+
+
+@app.get("/api/flights/{flight_no}", response_model=FlightResponse)
+def get_flight_detail(flight_no: str) -> FlightResponse:
+    """Public: Chi tiết 1 chuyến bay (ưu tiên Live API nếu có FLIGHT_API_KEY, fallback nội bộ)."""
+    normalized = flight_no.strip().upper()
+    if not normalized:
+        raise HTTPException(status_code=404, detail="Không tìm thấy chuyến bay.")
+    record = get_flight_info(normalized)
+    if not record:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Không tìm thấy thông tin chuyến bay '{normalized}'.",
+        )
+    return FlightResponse(**record)
+
+
+@app.patch("/api/flights/{flight_no}/schedule", response_model=FlightScheduleUpdateResponse)
+def update_flight_schedule(
+    flight_no: str,
+    payload: FlightScheduleUpdateRequest,
+    x_admin_pin: Optional[str] = Header(default=None, alias="X-Admin-Pin"),
+) -> FlightScheduleUpdateResponse:
+    """Admin: Cập nhật lịch bay (status, gate, belt, estimated_time) và tùy chọn đồng bộ vali ra CAROUSEL."""
+    _require_admin_pin(x_admin_pin)
+    normalized = flight_no.strip().upper()
+    if not normalized:
+        raise HTTPException(status_code=400, detail="Mã chuyến bay không được để trống.")
+
+    updated = _update_flight_schedule_record(
+        normalized,
+        payload.status,
+        payload.gate,
+        payload.belt,
+        payload.estimated_time,
+    )
+    if not updated:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Không tìm thấy chuyến bay '{normalized}'.",
+        )
+
+    updated_bags_count = 0
+    if updated["status"] == "LANDED" and payload.sync_bags_to_carousel:
+        updated_bags_count = _bulk_update_flight_status(
+            updated["flight_no"], "CAROUSEL", include_delivered=False
+        )
+
+    return FlightScheduleUpdateResponse(**updated, updated_bags_count=updated_bags_count)
 
 
 # ---------------------------------------------------------------------------

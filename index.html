@@ -1086,6 +1086,73 @@
       font-weight: 600;
     }
 
+    /* Thẻ Thông tin chuyến bay (Tab 3) */
+    .flight-info-card {
+      background-color: #FFFFFF;
+      border: 1.5px solid #BFDBFE;
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 14px;
+    }
+
+    .flight-info-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .flight-info-code {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--brand);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+
+    .flight-info-route {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .flight-info-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .flight-stat-box {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border);
+    }
+
+    .flight-stat-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .flight-stat-val {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .flight-status-ON_TIME { background-color: var(--green-bg); color: #15803D; border: 1px solid var(--green-border); }
+    .flight-status-LANDED { background-color: var(--green-bg); color: #15803D; border: 1px solid var(--green-border); }
+    .flight-status-DELAYED { background-color: var(--yellow-bg); color: #B45309; border: 1px solid var(--yellow-border); }
+    .flight-status-BOARDING { background-color: var(--brand-soft); color: var(--brand); border: 1px solid #BFDBFE; }
+    .flight-status-CANCELLED { background-color: var(--red-bg); color: #B91C1C; border: 1px solid var(--red-border); }
+
     .stack-gap {
       display: flex;
       flex-direction: column;
@@ -1205,10 +1272,13 @@
               <div>
                 <label for="airlineSelect" class="airline-field-label">Hãng bay</label>
                 <select id="airlineSelect" class="airline-select">
-                  <option value="VN">Vietnam Airlines</option>
-                  <option value="VJ">Vietjet Air</option>
-                  <option value="QH">Bamboo Airways</option>
-                  <option value="VU">Vietravel Airlines</option>
+                  <optgroup label="Hãng hàng không Việt Nam">
+                    <option value="VN">Vietnam Airlines</option>
+                    <option value="VJ">Vietjet Air</option>
+                    <option value="QH">Bamboo Airways</option>
+                    <option value="VU">Vietravel Airlines</option>
+                    <option value="BL">Pacific Airlines</option>
+                  </optgroup>
                   <option value="OTHER" selected>Hãng khác (Chung)</option>
                 </select>
               </div>
@@ -1460,13 +1530,13 @@
 
         <div class="card">
           <form id="trackSearchForm" novalidate>
-            <label for="trackCodeInput" class="field-label">Mã hành lý</label>
+            <label for="trackCodeInput" class="field-label">Mã hành lý hoặc mã chuyến bay</label>
             <div class="search-row">
               <input
                 type="text"
                 id="trackCodeInput"
                 class="input input-code"
-                placeholder="VD: LT-8892"
+                placeholder="VD: LT-8892 hoặc VN123"
                 maxlength="16"
                 autocomplete="off"
               />
@@ -1475,11 +1545,22 @@
           </form>
 
           <div class="quick-group">
-            <span class="quick-label">Mã mẫu dùng thử</span>
+            <span class="quick-label">Mã hành lý mẫu</span>
             <div class="chip-list" id="sampleChips">
               <button type="button" class="chip-btn" data-code="LT-8892">LT-8892</button>
               <button type="button" class="chip-btn" data-code="LT-1024">LT-1024</button>
               <button type="button" class="chip-btn" data-code="LT-5501">LT-5501</button>
+            </div>
+          </div>
+
+          <div class="quick-group">
+            <span class="quick-label">Lịch bay Sân bay Long Thành</span>
+            <div class="chip-list" id="sampleFlightChips">
+              <button type="button" class="chip-btn" data-flight="VN123">VN123</button>
+              <button type="button" class="chip-btn" data-flight="VJ456">VJ456</button>
+              <button type="button" class="chip-btn" data-flight="SQ178">SQ178</button>
+              <button type="button" class="chip-btn" data-flight="KE472">KE472</button>
+              <button type="button" class="chip-btn" data-flight="QH204">QH204</button>
             </div>
           </div>
 
@@ -1492,6 +1573,36 @@
         <div id="trackLoadingBox" class="card loading-box hidden">
           <span class="spinner" aria-hidden="true"></span>
           <span>Đang tải trạng thái hành lý...</span>
+        </div>
+
+        <!-- Thẻ Thông tin chuyến bay (Lịch bay trực quan) -->
+        <div id="trackFlightInfoCard" class="flight-info-card hidden" role="region" aria-live="polite">
+          <div class="flight-info-head">
+            <div>
+              <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Thông tin chuyến bay · LTH</div>
+              <div id="flightCardCode" class="flight-info-code">VN123</div>
+              <div id="flightCardRoute" class="flight-info-route">Long Thành ↔ Hà Nội</div>
+            </div>
+            <span id="flightCardStatusBadge" class="pill flight-status-ON_TIME">Đúng giờ</span>
+          </div>
+          <div class="flight-info-grid">
+            <div class="flight-stat-box">
+              <div class="flight-stat-label">Giờ kế hoạch</div>
+              <div id="flightCardScheduled" class="flight-stat-val" style="font-size:13px;">—</div>
+            </div>
+            <div class="flight-stat-box">
+              <div class="flight-stat-label">Giờ dự kiến</div>
+              <div id="flightCardEstimated" class="flight-stat-val" style="font-size:13px;">—</div>
+            </div>
+            <div class="flight-stat-box">
+              <div class="flight-stat-label">Cổng (Gate)</div>
+              <div id="flightCardGate" class="flight-stat-val">—</div>
+            </div>
+            <div class="flight-stat-box">
+              <div class="flight-stat-label">Băng chuyền (Belt)</div>
+              <div id="flightCardBelt" class="flight-stat-val">—</div>
+            </div>
+          </div>
         </div>
 
         <!-- Chi tiết hành lý đang theo dõi -->
@@ -1824,26 +1935,21 @@
       // ---------------------------------------------------------------------
       const SCAN_PREFS_KEY = "aerocheck_scan_prefs";
       const AIRLINE_DEFAULTS = {
-        VN: {
-          name: "Vietnam Airlines",
-          carry_on_summary: "Xách tay 10–12kg (tùy hạng vé), lưu ý kích thước chuẩn."
-        },
-        VJ: {
-          name: "Vietjet Air",
-          carry_on_summary: "Xách tay 7kg (56x36x23cm), kiểm tra chặt cân nặng & kích thước."
-        },
-        QH: {
-          name: "Bamboo Airways",
-          carry_on_summary: "Xách tay 7kg (Phổ thông), pin sạc dự phòng bắt buộc xách tay."
-        },
-        VU: {
-          name: "Vietravel Airlines",
-          carry_on_summary: "Xách tay 7kg, chú ý kích thước hành lý gọn nhẹ."
-        },
-        OTHER: {
-          name: "Hãng khác (Chung)",
-          carry_on_summary: "Áp dụng quy định an ninh hàng không chung của Cục Hàng không Việt Nam (CAAV)."
-        }
+        VN: { code: "VN", name: "Vietnam Airlines", region: "VN", supports_domestic: true, carry_on_summary: "Xách tay 10–12kg (tùy hạng vé), lưu ý kích thước chuẩn." },
+        VJ: { code: "VJ", name: "Vietjet Air", region: "VN", supports_domestic: true, carry_on_summary: "Xách tay 7kg (56x36x23cm), kiểm tra chặt cân nặng & kích thước." },
+        QH: { code: "QH", name: "Bamboo Airways", region: "VN", supports_domestic: true, carry_on_summary: "Xách tay 7kg (Phổ thông), pin sạc dự phòng bắt buộc xách tay." },
+        VU: { code: "VU", name: "Vietravel Airlines", region: "VN", supports_domestic: true, carry_on_summary: "Xách tay 7kg, chú ý kích thước hành lý gọn nhẹ." },
+        BL: { code: "BL", name: "Pacific Airlines", region: "VN", supports_domestic: true, carry_on_summary: "Xách tay 7kg (56x36x23cm), tuân thủ quy định an ninh chung." },
+        SQ: { code: "SQ", name: "Singapore Airlines", region: "INTL", supports_domestic: false, carry_on_summary: "Xách tay 7kg (Phổ thông), giới hạn chất lỏng quốc tế ≤ 100ml/chai." },
+        KE: { code: "KE", name: "Korean Air", region: "INTL", supports_domestic: false, carry_on_summary: "Xách tay 10kg (tổng 3 chiều ≤ 115cm), pin lithium chỉ xách tay." },
+        OZ: { code: "OZ", name: "Asiana Airlines", region: "INTL", supports_domestic: false, carry_on_summary: "Xách tay 10kg (Phổ thông), chất lỏng xách tay ≤ 100ml/chai." },
+        AK: { code: "AK", name: "AirAsia", region: "INTL", supports_domestic: false, carry_on_summary: "Xách tay 7kg (56x36x23cm), kiểm tra chặt cân nặng tại cổng." },
+        CX: { code: "CX", name: "Cathay Pacific", region: "INTL", supports_domestic: false, carry_on_summary: "Xách tay 7kg (Phổ thông), pin sạc dự phòng bắt buộc xách tay." },
+        BR: { code: "BR", name: "EVA Air", region: "INTL", supports_domestic: false, carry_on_summary: "Xách tay 7kg (56x36x23cm), chất lỏng quốc tế ≤ 100ml/chai." },
+        CI: { code: "CI", name: "China Airlines", region: "INTL", supports_domestic: false, carry_on_summary: "Xách tay 7kg (56x36x23cm), không để pin dự phòng ký gửi." },
+        NH: { code: "NH", name: "ANA (All Nippon Airways)", region: "INTL", supports_domestic: false, carry_on_summary: "Xách tay 10kg (tổng 3 chiều ≤ 115cm), quy định an ninh quốc tế." },
+        TG: { code: "TG", name: "Thai Airways", region: "INTL", supports_domestic: false, carry_on_summary: "Xách tay 7kg (56x45x25cm), chất lỏng ≤ 100ml/chai trong túi zip." },
+        OTHER: { code: "OTHER", name: "Hãng khác (Chung)", region: "OTHER", supports_domestic: true, carry_on_summary: "Áp dụng quy định an ninh hàng không chung của Cục Hàng không Việt Nam (CAAV)." }
       };
 
       const airlineSelect = $("airlineSelect");
@@ -2049,7 +2155,52 @@
         }
       }
 
+      function renderAirlineOptions() {
+        const items = Object.values(AIRLINE_DEFAULTS);
+        const vnAirlines = items.filter((a) => a.region === "VN");
+        const intlAirlines = items.filter((a) => a.region === "INTL");
+
+        // Nếu đang ở chặng Nội địa mà hãng cũ thuộc nhóm quốc tế -> bắt buộc reset về OTHER và lưu lại localStorage
+        const currentRule = AIRLINE_DEFAULTS[selectedAirline];
+        if (selectedFlightType === "DOMESTIC" && (!currentRule || !currentRule.supports_domestic)) {
+          selectedAirline = "OTHER";
+          saveScanPrefs();
+        }
+
+        airlineSelect.replaceChildren();
+
+        const vnGroup = document.createElement("optgroup");
+        vnGroup.label = "Hãng hàng không Việt Nam";
+        vnAirlines.forEach((a) => {
+          const opt = document.createElement("option");
+          opt.value = a.code;
+          opt.textContent = a.name;
+          vnGroup.appendChild(opt);
+        });
+        airlineSelect.appendChild(vnGroup);
+
+        if (selectedFlightType === "INTERNATIONAL" && intlAirlines.length > 0) {
+          const intlGroup = document.createElement("optgroup");
+          intlGroup.label = "Hãng hàng không quốc tế";
+          intlAirlines.forEach((a) => {
+            const opt = document.createElement("option");
+            opt.value = a.code;
+            opt.textContent = a.name;
+            intlGroup.appendChild(opt);
+          });
+          airlineSelect.appendChild(intlGroup);
+        }
+
+        const otherOpt = document.createElement("option");
+        otherOpt.value = "OTHER";
+        otherOpt.textContent = (AIRLINE_DEFAULTS.OTHER && AIRLINE_DEFAULTS.OTHER.name) || "Hãng khác (Chung)";
+        airlineSelect.appendChild(otherOpt);
+
+        airlineSelect.value = selectedAirline;
+      }
+
       function updateAirlineSummaryUI() {
+        renderAirlineOptions();
         const rule = AIRLINE_DEFAULTS[selectedAirline] || AIRLINE_DEFAULTS.OTHER;
         airlineSelect.value = selectedAirline;
         flightDomesticBtn.classList.toggle("active", selectedFlightType === "DOMESTIC");
@@ -2077,6 +2228,10 @@
       [flightDomesticBtn, flightInternationalBtn].forEach((btn) => {
         btn.addEventListener("click", () => {
           selectedFlightType = btn.dataset.flightType === "INTERNATIONAL" ? "INTERNATIONAL" : "DOMESTIC";
+          const currentRule = AIRLINE_DEFAULTS[selectedAirline];
+          if (selectedFlightType === "DOMESTIC" && (!currentRule || !currentRule.supports_domestic)) {
+            selectedAirline = "OTHER";
+          }
           saveScanPrefs();
           updateAirlineSummaryUI();
         });
@@ -2089,10 +2244,13 @@
           const list = await res.json();
           if (!Array.isArray(list)) return;
           list.forEach((item) => {
-            if (item && item.code && item.carry_on_summary) {
+            if (item && item.code && (item.summary || item.carry_on_summary)) {
               AIRLINE_DEFAULTS[item.code] = {
+                code: item.code,
                 name: item.name || item.code,
-                carry_on_summary: item.carry_on_summary
+                region: item.region || (item.code === "OTHER" ? "OTHER" : "VN"),
+                supports_domestic: item.supports_domestic !== undefined ? Boolean(item.supports_domestic) : true,
+                carry_on_summary: item.summary || item.carry_on_summary
               };
             }
           });
@@ -2441,10 +2599,67 @@
       const trackCodeInput = $("trackCodeInput");
       const trackSearchBtn = $("trackSearchBtn");
       const sampleChips = $("sampleChips");
+      const sampleFlightChips = $("sampleFlightChips");
       const savedBagsGroup = $("savedBagsGroup");
       const savedChips = $("savedChips");
       const trackLoadingBox = $("trackLoadingBox");
+      const trackFlightInfoCard = $("trackFlightInfoCard");
+      const flightCardCode = $("flightCardCode");
+      const flightCardRoute = $("flightCardRoute");
+      const flightCardStatusBadge = $("flightCardStatusBadge");
+      const flightCardScheduled = $("flightCardScheduled");
+      const flightCardEstimated = $("flightCardEstimated");
+      const flightCardGate = $("flightCardGate");
+      const flightCardBelt = $("flightCardBelt");
       const trackResultWrap = $("trackResultWrap");
+
+      const FLIGHT_STATUS_LABELS = {
+        ON_TIME: "Đúng giờ",
+        DELAYED: "Chậm chuyến",
+        BOARDING: "Đang lên máy bay",
+        LANDED: "Đã hạ cánh",
+        CANCELLED: "Đã hủy"
+      };
+
+      function renderFlightCard(flight) {
+        if (!flight) {
+          trackFlightInfoCard.classList.add("hidden");
+          return;
+        }
+        const safeStatus = FLIGHT_STATUS_LABELS[flight.status] ? flight.status : "ON_TIME";
+        flightCardCode.textContent = flight.flight_no || "—";
+        flightCardRoute.textContent = flight.origin_or_dest
+          ? `Long Thành (LTH) ↔ ${flight.origin_or_dest}`
+          : "Sân bay Long Thành (LTH)";
+        flightCardStatusBadge.className = `pill flight-status-${safeStatus}`;
+        flightCardStatusBadge.textContent = FLIGHT_STATUS_LABELS[safeStatus];
+        flightCardScheduled.textContent = formatTimeVN(flight.scheduled_time);
+        flightCardEstimated.textContent = formatTimeVN(flight.estimated_time);
+        flightCardGate.textContent = flight.gate || "—";
+        flightCardBelt.textContent = flight.belt || "—";
+        trackFlightInfoCard.classList.remove("hidden");
+      }
+
+      async function fetchFlightInfoQuietly(flightNo) {
+        const clean = String(flightNo || "").trim().toUpperCase();
+        if (!clean) {
+          renderFlightCard(null);
+          return null;
+        }
+        try {
+          const res = await fetch(`${API_BASE}/api/flights/${encodeURIComponent(clean)}`);
+          if (!res.ok) {
+            renderFlightCard(null);
+            return null;
+          }
+          const flight = await res.json();
+          renderFlightCard(flight);
+          return flight;
+        } catch {
+          renderFlightCard(null);
+          return null;
+        }
+      }
       const trackShortId = $("trackShortId");
       const trackTimeMeta = $("trackTimeMeta");
       const trackFlightPill = $("trackFlightPill");
@@ -2626,16 +2841,57 @@
       function setTrackControlsDisabled(disabled) {
         trackSearchBtn.disabled = disabled;
         trackSearchBtn.textContent = disabled ? "Đang xử lý..." : "Tra cứu";
-        document.querySelectorAll("#sampleChips .chip-btn, #savedChips .chip-btn").forEach((btn) => {
+        document.querySelectorAll("#sampleChips .chip-btn, #sampleFlightChips .chip-btn, #savedChips .chip-btn").forEach((btn) => {
           btn.disabled = disabled;
         });
+      }
+
+      async function lookupFlightOnly(rawFlightNo) {
+        if (isTracking) return;
+        const code = String(rawFlightNo || "").trim().toUpperCase();
+        if (!code) return;
+
+        isTracking = true;
+        setTrackControlsDisabled(true);
+        trackLoadingBox.querySelector("span:last-child").textContent = "Đang xử lý...";
+        trackLoadingBox.classList.remove("hidden");
+        trackResultWrap.classList.add("hidden");
+        renderFlightCard(null);
+
+        try {
+          const res = await fetch(`${API_BASE}/api/flights/${encodeURIComponent(code)}`);
+          if (res.status === 404) {
+            showToast(`Không tìm thấy chuyến bay hoặc hành lý mã ${code}.`, "error");
+            return;
+          }
+          if (!res.ok) throw new Error("SERVER_ERROR");
+          const flight = await res.json();
+          renderFlightCard(flight);
+        } catch {
+          showToast(
+            navigator.onLine
+              ? "Máy chủ tạm không phản hồi khi tra cứu lịch bay."
+              : "Thiết bị đang ngoại tuyến (Offline), không tra cứu được lịch bay trực tuyến.",
+            "error"
+          );
+        } finally {
+          isTracking = false;
+          setTrackControlsDisabled(false);
+          trackLoadingBox.classList.add("hidden");
+        }
       }
 
       async function lookupBag(rawCode) {
         if (isTracking) return;
         const code = String(rawCode || "").trim().toUpperCase();
         if (!code) {
-          showToast("Vui lòng nhập mã hành lý (VD: LT-8892).", "warn");
+          showToast("Vui lòng nhập mã hành lý (VD: LT-8892) hoặc mã chuyến bay (VD: VN123).", "warn");
+          return;
+        }
+
+        // Nếu người dùng nhập mã chuyến bay (không bắt đầu bằng LT-) -> tra cứu lịch bay trực tiếp
+        if (!code.startsWith("LT-")) {
+          await lookupFlightOnly(code);
           return;
         }
 
@@ -2644,6 +2900,7 @@
         trackLoadingBox.querySelector("span:last-child").textContent = "Đang xử lý...";
         trackLoadingBox.classList.remove("hidden");
         trackResultWrap.classList.add("hidden");
+        renderFlightCard(null);
 
         try {
           const response = await fetch(`${API_BASE}/api/bags/${encodeURIComponent(code)}`);
@@ -2667,6 +2924,9 @@
           }
 
           renderTrackBag(bag, false);
+          if (bag.flight_no) {
+            fetchFlightInfoQuietly(bag.flight_no);
+          }
         } catch {
           // Rớt mạng / lỗi server -> tự động fallback đọc từ localStorage
           const offlineBag = getBagOffline(code);
@@ -2696,6 +2956,14 @@
           const code = btn.dataset.code;
           trackCodeInput.value = code;
           lookupBag(code);
+        });
+      });
+
+      sampleFlightChips.querySelectorAll(".chip-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const fcode = btn.dataset.flight;
+          trackCodeInput.value = fcode;
+          lookupFlightOnly(fcode);
         });
       });
 

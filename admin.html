@@ -324,6 +324,65 @@
       color: #15803D;
     }
 
+    /* Quản lý lịch bay (Live Board) */
+    .flight-board-card {
+      margin-bottom: 20px;
+    }
+
+    .board-input-sm {
+      width: 72px;
+      min-height: 36px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-strong);
+      background-color: #FFFFFF;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      text-align: center;
+      outline: none;
+    }
+
+    .board-input-sm:focus {
+      border-color: var(--brand);
+    }
+
+    .board-select-sm {
+      min-height: 36px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-strong);
+      background-color: #FFFFFF;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .sync-bags-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background-color: var(--green-bg);
+      border: 1px solid var(--green-border);
+      font-size: 12px;
+      font-weight: 700;
+      color: #15803D;
+      cursor: pointer;
+    }
+
+    .sync-bags-label input {
+      width: 15px;
+      height: 15px;
+      accent-color: #16A34A;
+    }
+
     /* Màn hình khóa đăng nhập PIN Admin */
     .pin-overlay {
       position: fixed;
@@ -1359,6 +1418,39 @@
       <span id="urgentAlertText">Có hành lý đang báo lấy nhầm / mất dấu cần xử lý ngay.</span>
       <button type="button" id="filterUrgentBtn" class="btn btn-danger btn-xs">Lọc cảnh báo đỏ</button>
     </div>
+
+    <!-- Quản lý lịch bay (Live Board - Sân bay Long Thành) -->
+    <section class="card flight-board-card" aria-label="Quản lý lịch bay Live Board">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Quản lý lịch bay (Live Board — Sân bay Long Thành)</h2>
+          <p style="margin:3px 0 0;font-size:13px;color:#475569;">
+            Cập nhật nhanh Trạng thái, Cổng (Gate), Băng chuyền (Belt) và tự động đẩy hành lý ra băng chuyền khi hạ cánh.
+          </p>
+        </div>
+        <button type="button" id="refreshFlightsBtn" class="btn btn-secondary btn-xs">Tải lại lịch bay</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Chuyến bay</th>
+              <th>Giờ kế hoạch / Dự kiến (GMT+7)</th>
+              <th>Trạng thái</th>
+              <th>Cổng (Gate)</th>
+              <th>Băng chuyền (Belt)</th>
+              <th>Lưu thay đổi</th>
+            </tr>
+          </thead>
+          <tbody id="flightsBoardBody">
+            <tr>
+              <td colspan="6" style="text-align:center;color:#64748B;padding:22px;">Đang tải bảng lịch bay...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
     <!-- Khu vực làm việc 2 cột -->
     <section class="workspace">
@@ -2760,6 +2852,216 @@
       });
 
       // ---------------------------------------------------------------------
+      // Quản lý lịch bay (Live Board)
+      // ---------------------------------------------------------------------
+      const FLIGHT_BOARD_STATUSES = [
+        { value: "ON_TIME", label: "Đúng giờ (ON_TIME)" },
+        { value: "DELAYED", label: "Chậm chuyến (DELAYED)" },
+        { value: "BOARDING", label: "Đang lên máy bay (BOARDING)" },
+        { value: "LANDED", label: "Đã hạ cánh (LANDED)" },
+        { value: "CANCELLED", label: "Đã hủy (CANCELLED)" }
+      ];
+
+      let allFlights = [];
+      let isFetchingFlights = false;
+
+      function renderFlightsBoard() {
+        const tbody = $("flightsBoardBody");
+        tbody.replaceChildren();
+
+        if (!Array.isArray(allFlights) || allFlights.length === 0) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 6;
+          td.style.textAlign = "center";
+          td.style.color = "#64748B";
+          td.style.padding = "22px";
+          td.textContent = "Chưa có dữ liệu chuyến bay.";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+
+        allFlights.forEach((flight) => {
+          const tr = document.createElement("tr");
+
+          // Cột 1: Mã chuyến & hành trình
+          const tdFlight = document.createElement("td");
+          const codeEl = document.createElement("div");
+          codeEl.style.fontWeight = "800";
+          codeEl.style.color = "#0B3C6D";
+          codeEl.style.fontSize = "15px";
+          codeEl.textContent = flight.flight_no;
+          const routeEl = document.createElement("div");
+          routeEl.style.fontSize = "12px";
+          routeEl.style.color = "#475569";
+          routeEl.textContent = flight.origin_or_dest || "—";
+          tdFlight.appendChild(codeEl);
+          tdFlight.appendChild(routeEl);
+
+          // Cột 2: Giờ kế hoạch & dự kiến GMT+7
+          const tdTime = document.createElement("td");
+          tdTime.style.fontSize = "12px";
+          tdTime.style.fontVariantNumeric = "tabular-nums";
+          const schedLine = document.createElement("div");
+          schedLine.textContent = `KH: ${formatTimeVN(flight.scheduled_time)}`;
+          const estLine = document.createElement("div");
+          estLine.style.color = "#0B3C6D";
+          estLine.style.fontWeight = "700";
+          estLine.textContent = `DK: ${formatTimeVN(flight.estimated_time)}`;
+          tdTime.appendChild(schedLine);
+          tdTime.appendChild(estLine);
+
+          // Cột 3: Trạng thái + checkbox đồng bộ CAROUSEL khi chọn LANDED
+          const tdStatus = document.createElement("td");
+          const statusSelect = document.createElement("select");
+          statusSelect.className = "board-select-sm";
+          statusSelect.setAttribute("aria-label", `Trạng thái chuyến ${flight.flight_no}`);
+          FLIGHT_BOARD_STATUSES.forEach((st) => {
+            const opt = document.createElement("option");
+            opt.value = st.value;
+            opt.textContent = st.label;
+            if (st.value === flight.status) opt.selected = true;
+            statusSelect.appendChild(opt);
+          });
+          tdStatus.appendChild(statusSelect);
+
+          const syncLabel = document.createElement("label");
+          syncLabel.className = "sync-bags-label" + (flight.status === "LANDED" ? "" : " hidden");
+          const syncCheckbox = document.createElement("input");
+          syncCheckbox.type = "checkbox";
+          syncCheckbox.checked = true;
+          const syncText = document.createElement("span");
+          syncText.textContent = "Tự động chuyển hành lý chuyến này ra Băng chuyền (CAROUSEL)";
+          syncLabel.appendChild(syncCheckbox);
+          syncLabel.appendChild(syncText);
+          tdStatus.appendChild(syncLabel);
+
+          statusSelect.addEventListener("change", () => {
+            const isLanded = statusSelect.value === "LANDED";
+            syncLabel.classList.toggle("hidden", !isLanded);
+            if (isLanded) syncCheckbox.checked = true;
+          });
+
+          // Cột 4: Gate
+          const tdGate = document.createElement("td");
+          const gateInput = document.createElement("input");
+          gateInput.type = "text";
+          gateInput.className = "board-input-sm";
+          gateInput.maxLength = 10;
+          gateInput.value = flight.gate || "";
+          gateInput.setAttribute("aria-label", `Cổng chuyến ${flight.flight_no}`);
+          tdGate.appendChild(gateInput);
+
+          // Cột 5: Belt
+          const tdBelt = document.createElement("td");
+          const beltInput = document.createElement("input");
+          beltInput.type = "text";
+          beltInput.className = "board-input-sm";
+          beltInput.maxLength = 10;
+          beltInput.value = flight.belt || "";
+          beltInput.setAttribute("aria-label", `Băng chuyền chuyến ${flight.flight_no}`);
+          tdBelt.appendChild(beltInput);
+
+          // Cột 6: Nút Lưu
+          const tdSave = document.createElement("td");
+          const saveBtn = document.createElement("button");
+          saveBtn.type = "button";
+          saveBtn.className = "btn btn-primary btn-xs";
+          saveBtn.textContent = "Lưu";
+          saveBtn.addEventListener("click", async () => {
+            if (saveBtn.disabled) return;
+            const newStatus = statusSelect.value;
+            const newGate = gateInput.value.trim().toUpperCase();
+            const newBelt = beltInput.value.trim().toUpperCase();
+            const shouldSync = newStatus === "LANDED" && syncCheckbox.checked;
+
+            saveBtn.disabled = true;
+            saveBtn.textContent = "Đang xử lý...";
+
+            try {
+              const res = await adminFetch(
+                `${API_BASE}/api/flights/${encodeURIComponent(flight.flight_no)}/schedule`,
+                {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    status: newStatus,
+                    gate: newGate,
+                    belt: newBelt,
+                    sync_bags_to_carousel: shouldSync
+                  })
+                }
+              );
+
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.detail || `Lưu lịch bay thất bại (HTTP ${res.status}).`);
+              }
+
+              const updated = await res.json();
+              if (shouldSync) {
+                showToast(
+                  `Đã lưu ${updated.flight_no} (LANDED) · Đồng bộ ${updated.updated_bags_count} hành lý ra Băng chuyền (CAROUSEL).`,
+                  "success"
+                );
+              } else {
+                showToast(`Đã cập nhật lịch bay ${updated.flight_no} thành công.`, "success");
+              }
+
+              await fetchFlightsBoard({ manual: false });
+              await fetchBagsList({ manual: false });
+            } catch (err) {
+              if (!err.isAuthError) {
+                showToast(err.message || "Lỗi kết nối khi lưu lịch bay.", "error");
+              }
+            } finally {
+              saveBtn.disabled = false;
+              saveBtn.textContent = "Lưu";
+            }
+          });
+          tdSave.appendChild(saveBtn);
+
+          tr.appendChild(tdFlight);
+          tr.appendChild(tdTime);
+          tr.appendChild(tdStatus);
+          tr.appendChild(tdGate);
+          tr.appendChild(tdBelt);
+          tr.appendChild(tdSave);
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function fetchFlightsBoard({ manual = false } = {}) {
+        if (isFetchingFlights) return;
+        isFetchingFlights = true;
+        const btn = $("refreshFlightsBtn");
+        if (manual) {
+          btn.disabled = true;
+          btn.textContent = "Đang xử lý...";
+        }
+
+        try {
+          const res = await fetch(`${API_BASE}/api/flights`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          allFlights = Array.isArray(data) ? data : [];
+          renderFlightsBoard();
+          if (manual) showToast("Đã tải lại bảng lịch bay.", "success");
+        } catch (err) {
+          if (manual) showToast(err.message || "Không tải được bảng lịch bay.", "error");
+        } finally {
+          isFetchingFlights = false;
+          if (manual) {
+            btn.disabled = false;
+            btn.textContent = "Tải lại lịch bay";
+          }
+        }
+      }
+
+      $("refreshFlightsBtn").addEventListener("click", () => fetchFlightsBoard({ manual: true }));
+
+      // ---------------------------------------------------------------------
       // Xác thực PIN Admin & Đăng xuất
       // ---------------------------------------------------------------------
       let isVerifyingPin = false;
@@ -2794,6 +3096,7 @@
           setStoredAdminPin(pin);
           showAdminDashboard();
           showToast("Đăng nhập quản trị thành công!", "success");
+          fetchFlightsBoard({ manual: false });
           await fetchBagsList({ manual: false });
           startAutoRefresh();
         } catch (err) {
@@ -2815,6 +3118,7 @@
       // Khởi chạy ban đầu: chỉ tải dữ liệu nếu đã có admin_pin trong sessionStorage
       if (getStoredAdminPin()) {
         showAdminDashboard();
+        fetchFlightsBoard({ manual: false });
         fetchBagsList({ manual: false });
         startAutoRefresh();
       } else {
