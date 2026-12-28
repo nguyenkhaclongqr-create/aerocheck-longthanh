@@ -1,10 +1,12 @@
 import base64
+import hmac
 import io
 import json
 import logging
 import os
 import random
 import re
+import time
 import unicodedata
 import urllib.error
 import urllib.request
@@ -16,7 +18,7 @@ from typing import Any, Literal, Optional
 import qrcode
 import uvicorn
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from PIL import Image
@@ -31,10 +33,18 @@ logger = logging.getLogger("aerocheck")
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
-SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip()
-SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "").strip()
-AI_API_KEY = os.environ.get("AI_API_KEY", "").strip()
-ADMIN_PIN = os.environ.get("ADMIN_PIN", "").strip()
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
+AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
+
+_raw_admin_pin = os.getenv("ADMIN_PIN", "").strip()
+if not _raw_admin_pin:
+    logger.warning(
+        "CẢNH BÁO: Không tìm thấy ADMIN_PIN trong biến môi trường, tạm dùng mã mặc định '2027'."
+    )
+    ADMIN_PIN = "2027"
+else:
+    ADMIN_PIN = _raw_admin_pin
 
 # ---------------------------------------------------------------------------
 # Khởi tạo kết nối Supabase an toàn (Fallback Mode nếu thiếu key)
@@ -48,15 +58,15 @@ if SUPABASE_URL and SUPABASE_KEY:
 
         supabase_client = create_client(SUPABASE_URL, SUPABASE_KEY)
         USE_SUPABASE = True
-        logger.info("Đã kết nối Supabase thành công.")
+        logger.info("Đã kết nối Supabase thành công (lưu trữ bền vững bảng bags).")
     except Exception as exc:
         logger.warning(
-            "Không thể khởi tạo Supabase (%s). Tự động chuyển sang chế độ Demo (in-memory).",
+            "CẢNH BÁO: Không thể khởi tạo Supabase (%s). Tự động fallback sang in-memory dict.",
             exc,
         )
 else:
-    logger.info(
-        "Thiếu SUPABASE_URL/SUPABASE_KEY hoặc chưa có file .env. Chạy chế độ Demo (in-memory)."
+    logger.warning(
+        "CẢNH BÁO: Thiếu SUPABASE_URL/SUPABASE_KEY. Đang chạy in-memory fallback (dữ liệu chỉ lưu tạm trong RAM)."
     )
 
 # ---------------------------------------------------------------------------
@@ -108,7 +118,9 @@ class BagSummaryResponse(BaseModel):
     flight_no: str
     status: BagStatus
     photo_base64: Optional[str] = None
+    updated_by: Optional[str] = None
     created_at: str
+    updated_at: Optional[str] = None
     has_contact_phone: bool = False
     contact_phone_masked: Optional[str] = None
     alerts: list[BagSummaryAlert] = Field(default_factory=list)
@@ -121,7 +133,9 @@ class BagResponse(BaseModel):
     status: BagStatus
     photo_base64: Optional[str] = None
     contact_phone: Optional[str] = None
+    updated_by: Optional[str] = None
     created_at: str
+    updated_at: Optional[str] = None
     qr_base64: str
     alerts: list[BagAlertRecord] = Field(default_factory=list)
 
@@ -140,6 +154,17 @@ class BagAlertResolveResponse(BaseModel):
     message: str
 
 
+class FlightStatusUpdateRequest(BaseModel):
+    status: BagStatus
+    include_delivered: bool = False
+
+
+class FlightStatusUpdateResponse(BaseModel):
+    flight_no: str
+    new_status: BagStatus
+    updated_count: int
+
+
 # ---------------------------------------------------------------------------
 # Dữ liệu mẫu In-Memory (Fallback/Demo Mode - luôn có sẵn 3 vali mẫu)
 # ---------------------------------------------------------------------------
@@ -152,30 +177,66 @@ MOCK_BAGS: dict[str, dict[str, Any]] = {
         "id": "11111111-1111-4111-8111-111111118892",
         "short_id": "LT-8892",
         "flight_no": "VN-214",
+        "contact_phone": None,
         "status": "CHECKED_IN",
         "photo_base64": None,
+        "qr_base64": None,
+        "alerts": [],
+        "updated_by": None,
         "created_at": "2026-12-28T01:30:00+00:00",
+        "updated_at": "2026-12-28T01:30:00+00:00",
     },
     "LT-1024": {
         "id": "22222222-2222-4222-8222-222222221024",
         "short_id": "LT-1024",
         "flight_no": "VJ-156",
+        "contact_phone": None,
         "status": "SCREENING",
         "photo_base64": None,
+        "qr_base64": None,
+        "alerts": [],
+        "updated_by": None,
         "created_at": "2026-12-28T01:45:00+00:00",
+        "updated_at": "2026-12-28T01:45:00+00:00",
     },
     "LT-5501": {
         "id": "33333333-3333-4333-8333-333333335501",
         "short_id": "LT-5501",
         "flight_no": "QH-282",
+        "contact_phone": None,
         "status": "CAROUSEL",
         "photo_base64": None,
+        "qr_base64": None,
+        "alerts": [],
+        "updated_by": None,
         "created_at": "2026-12-28T02:00:00+00:00",
+        "updated_at": "2026-12-28T02:00:00+00:00",
     },
 }
 
-MOCK_ALERTS: dict[str, list[dict[str, Any]]] = {}
-MOCK_CONTACT_PHONES: dict[str, str] = {}
+# Theo dõi thử sai PIN theo IP (chống brute-force cho /api/admin/verify)
+PIN_FAIL_WINDOW_SECONDS = 60
+PIN_MAX_FAILURES = 5
+PIN_FAILED_ATTEMPTS: dict[str, list[float]] = {}
+
+
+def _is_valid_admin_pin(x_admin_pin: Optional[str]) -> bool:
+    """So sánh mã PIN bằng hmac.compare_digest để chống timing attack."""
+    if not x_admin_pin or not isinstance(x_admin_pin, str):
+        return False
+    return hmac.compare_digest(x_admin_pin.strip(), ADMIN_PIN)
+
+
+def _require_admin_pin(x_admin_pin: Optional[str]) -> None:
+    if not _is_valid_admin_pin(x_admin_pin):
+        raise HTTPException(status_code=401, detail="Mã PIN nhân viên không đúng")
+
+
+def _get_client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    if forwarded:
+        return forwarded
+    return request.client.host if request.client else "unknown"
 
 
 # ---------------------------------------------------------------------------
@@ -279,18 +340,56 @@ def _mask_contact_phone(contact_phone: Optional[str]) -> Optional[str]:
 
 
 # ---------------------------------------------------------------------------
-# Tầng truy xuất dữ liệu (Supabase hoặc In-Memory Fallback)
+# Tầng truy xuất dữ liệu (Supabase bảng bags hoặc In-Memory Fallback)
 # ---------------------------------------------------------------------------
+SUPABASE_SUMMARY_COLUMNS = (
+    "short_id, flight_no, contact_phone, status, photo_base64, alerts, updated_by, created_at, updated_at"
+)
+SUPABASE_DETAIL_COLUMNS = (
+    "short_id, flight_no, contact_phone, status, photo_base64, qr_base64, alerts, updated_by, created_at, updated_at"
+)
+
+
+def _raise_supabase_503(action: str, exc: Exception) -> None:
+    logger.error("Lỗi Supabase khi %s: %s", action, exc)
+    raise HTTPException(
+        status_code=503,
+        detail="Hệ thống cơ sở dữ liệu tạm thời gián đoạn hoặc quá thời gian chờ, vui lòng thử lại sau.",
+    )
+
+
+def _normalize_alerts_list(raw_alerts: Any, short_id: str) -> list[dict[str, Any]]:
+    if not isinstance(raw_alerts, list):
+        return []
+    result: list[dict[str, Any]] = []
+    for item in raw_alerts:
+        if not isinstance(item, dict):
+            continue
+        result.append(
+            {
+                "id": str(item.get("id") or uuid.uuid4()),
+                "short_id": str(item.get("short_id") or short_id),
+                "message": str(item.get("message") or ""),
+                "created_at": str(item.get("created_at") or _now_iso()),
+                "resolved": bool(item.get("resolved", False)),
+            }
+        )
+    return result
+
+
 def _bag_exists(short_id: str) -> bool:
     if USE_SUPABASE and supabase_client is not None:
-        res = (
-            supabase_client.table("bags")
-            .select("short_id")
-            .eq("short_id", short_id)
-            .limit(1)
-            .execute()
-        )
-        return bool(res.data)
+        try:
+            res = (
+                supabase_client.table("bags")
+                .select("short_id")
+                .eq("short_id", short_id)
+                .limit(1)
+                .execute()
+            )
+            return bool(res.data)
+        except Exception as exc:
+            _raise_supabase_503("kiểm tra mã hành lý", exc)
     return short_id in MOCK_BAGS
 
 
@@ -308,25 +407,16 @@ def _get_bag_record(short_id: str) -> Optional[dict[str, Any]]:
         try:
             res = (
                 supabase_client.table("bags")
-                .select("id, short_id, flight_no, status, photo_base64, contact_phone, created_at")
+                .select(SUPABASE_DETAIL_COLUMNS)
                 .eq("short_id", code)
                 .limit(1)
                 .execute()
             )
-        except Exception:
-            res = (
-                supabase_client.table("bags")
-                .select("id, short_id, flight_no, status, photo_base64, created_at")
-                .eq("short_id", code)
-                .limit(1)
-                .execute()
-            )
-        if res.data:
-            row = dict(res.data[0])
-            if not row.get("contact_phone") and code in MOCK_CONTACT_PHONES:
-                row["contact_phone"] = MOCK_CONTACT_PHONES[code]
-            return row
-        return None
+            if res.data:
+                return dict(res.data[0])
+            return None
+        except Exception as exc:
+            _raise_supabase_503(f"đọc hành lý {code}", exc)
     return MOCK_BAGS.get(code)
 
 
@@ -335,147 +425,170 @@ def _list_bag_records() -> list[dict[str, Any]]:
         try:
             res = (
                 supabase_client.table("bags")
-                .select("id, short_id, flight_no, status, photo_base64, contact_phone, created_at")
+                .select(SUPABASE_SUMMARY_COLUMNS)
                 .order("created_at", desc=True)
                 .execute()
             )
-        except Exception:
-            res = (
-                supabase_client.table("bags")
-                .select("id, short_id, flight_no, status, photo_base64, created_at")
-                .order("created_at", desc=True)
-                .execute()
-            )
-        rows = []
-        for item in (res.data or []):
-            row = dict(item)
-            code = row.get("short_id", "")
-            if not row.get("contact_phone") and code in MOCK_CONTACT_PHONES:
-                row["contact_phone"] = MOCK_CONTACT_PHONES[code]
-            rows.append(row)
-        return rows
+            return [dict(item) for item in (res.data or [])]
+        except Exception as exc:
+            _raise_supabase_503("tải danh sách hành lý", exc)
     return sorted(MOCK_BAGS.values(), key=lambda b: b["created_at"], reverse=True)
 
 
 def _insert_bag_record(record: dict[str, Any]) -> dict[str, Any]:
-    phone = record.get("contact_phone")
-    if phone:
-        MOCK_CONTACT_PHONES[record["short_id"]] = phone
-
     if USE_SUPABASE and supabase_client is not None:
+        db_row = {
+            "short_id": record["short_id"],
+            "flight_no": record["flight_no"],
+            "contact_phone": record.get("contact_phone"),
+            "status": record["status"],
+            "photo_base64": record.get("photo_base64"),
+            "qr_base64": record.get("qr_base64"),
+            "alerts": record.get("alerts") or [],
+            "updated_by": record.get("updated_by"),
+            "created_at": record["created_at"],
+            "updated_at": record["updated_at"],
+        }
         try:
-            res = supabase_client.table("bags").insert(record).execute()
+            res = supabase_client.table("bags").insert(db_row).execute()
             if res.data:
-                saved = dict(res.data[0])
-                if phone and not saved.get("contact_phone"):
-                    saved["contact_phone"] = phone
-                return saved
-            return record
-        except Exception:
-            # Fallback nếu bảng bags trên Supabase chưa thêm cột contact_phone
-            fallback_record = {k: v for k, v in record.items() if k != "contact_phone"}
-            res = supabase_client.table("bags").insert(fallback_record).execute()
-            saved = dict(res.data[0]) if res.data else dict(fallback_record)
-            saved["contact_phone"] = phone
-            return saved
+                return dict(res.data[0])
+            return db_row
+        except Exception as exc:
+            _raise_supabase_503(f"tạo hành lý {record['short_id']}", exc)
     MOCK_BAGS[record["short_id"]] = record
     return record
 
 
-def _update_bag_status_record(short_id: str, new_status: BagStatus) -> Optional[dict[str, Any]]:
+def _update_bag_status_record(
+    short_id: str, new_status: BagStatus, updated_by: str
+) -> Optional[dict[str, Any]]:
     code = _normalize_short_id(short_id)
+    now_iso = _now_iso()
     if USE_SUPABASE and supabase_client is not None:
-        res = (
-            supabase_client.table("bags")
-            .update({"status": new_status})
-            .eq("short_id", code)
-            .execute()
-        )
-        if res.data:
-            return res.data[0]
-        return None
+        try:
+            res = (
+                supabase_client.table("bags")
+                .update(
+                    {
+                        "status": new_status,
+                        "updated_by": updated_by,
+                        "updated_at": now_iso,
+                    }
+                )
+                .eq("short_id", code)
+                .execute()
+            )
+            if res.data:
+                return dict(res.data[0])
+            return None
+        except Exception as exc:
+            _raise_supabase_503(f"cập nhật trạng thái {code}", exc)
 
     bag = MOCK_BAGS.get(code)
     if not bag:
         return None
     bag["status"] = new_status
+    bag["updated_by"] = updated_by
+    bag["updated_at"] = now_iso
     return bag
 
 
-def _save_alert_record(short_id: str, message: str) -> dict[str, Any]:
-    code = _normalize_short_id(short_id)
+def _bulk_update_flight_status(
+    flight_no: str, new_status: BagStatus, include_delivered: bool = False
+) -> int:
+    """Cập nhật chặng hàng loạt theo mã chuyến bay (mặc định bỏ qua vali đã DELIVERED)."""
+    now_iso = _now_iso()
+    if USE_SUPABASE and supabase_client is not None:
+        try:
+            query = (
+                supabase_client.table("bags")
+                .update(
+                    {
+                        "status": new_status,
+                        "updated_by": "ADMIN",
+                        "updated_at": now_iso,
+                    }
+                )
+                .eq("flight_no", flight_no)
+            )
+            if not include_delivered:
+                query = query.neq("status", "DELIVERED")
+            res = query.execute()
+            return len(res.data or [])
+        except Exception as exc:
+            _raise_supabase_503(f"cập nhật hàng loạt chuyến bay {flight_no}", exc)
+
+    updated_count = 0
+    for bag in MOCK_BAGS.values():
+        if str(bag.get("flight_no", "")).strip().upper() != flight_no:
+            continue
+        if not include_delivered and bag.get("status") == "DELIVERED":
+            continue
+        bag["status"] = new_status
+        bag["updated_by"] = "ADMIN"
+        bag["updated_at"] = now_iso
+        updated_count += 1
+    return updated_count
+
+
+def _save_alert_record(record: dict[str, Any], message: str) -> dict[str, Any]:
+    code = record["short_id"]
+    now_iso = _now_iso()
     alert = {
         "id": str(uuid.uuid4()),
         "short_id": code,
         "message": message.strip(),
-        "created_at": _now_iso(),
+        "created_at": now_iso,
         "resolved": False,
     }
-    MOCK_ALERTS.setdefault(code, []).append(alert)
+    alerts = _normalize_alerts_list(record.get("alerts"), code)
+    alerts.append(alert)
 
     if USE_SUPABASE and supabase_client is not None:
         try:
-            supabase_client.table("alerts").insert(alert).execute()
+            supabase_client.table("bags").update(
+                {"alerts": alerts, "updated_at": now_iso}
+            ).eq("short_id", code).execute()
         except Exception as exc:
-            logger.warning("Không ghi được bảng alerts trên Supabase (đã lưu bộ nhớ): %s", exc)
+            _raise_supabase_503(f"lưu cảnh báo cho {code}", exc)
+    else:
+        record["alerts"] = alerts
+        record["updated_at"] = now_iso
 
     return alert
 
 
-def _get_alerts_for_bag(short_id: str) -> list[dict[str, Any]]:
-    code = _normalize_short_id(short_id)
-    if USE_SUPABASE and supabase_client is not None:
-        try:
-            res = (
-                supabase_client.table("alerts")
-                .select("id, short_id, message, created_at, resolved")
-                .eq("short_id", code)
-                .order("created_at", desc=True)
-                .execute()
-            )
-            if res.data is not None:
-                return [
-                    {**row, "resolved": bool(row.get("resolved", False))}
-                    for row in res.data
-                ]
-        except Exception:
-            pass
-    return [
-        {**a, "resolved": bool(a.get("resolved", False))}
-        for a in MOCK_ALERTS.get(code, [])
-    ]
-
-
-def _resolve_alerts_for_bag(short_id: str) -> int:
-    code = _normalize_short_id(short_id)
+def _resolve_alerts_for_bag(record: dict[str, Any]) -> int:
+    code = record["short_id"]
+    now_iso = _now_iso()
+    alerts = _normalize_alerts_list(record.get("alerts"), code)
     resolved_count = 0
 
-    for alert in MOCK_ALERTS.get(code, []):
+    for alert in alerts:
         if not alert.get("resolved", False):
             alert["resolved"] = True
             resolved_count += 1
 
     if USE_SUPABASE and supabase_client is not None:
         try:
-            res = (
-                supabase_client.table("alerts")
-                .update({"resolved": True})
-                .eq("short_id", code)
-                .eq("resolved", False)
-                .execute()
-            )
-            if res.data is not None:
-                resolved_count = max(resolved_count, len(res.data))
+            supabase_client.table("bags").update(
+                {"alerts": alerts, "updated_by": "ADMIN", "updated_at": now_iso}
+            ).eq("short_id", code).execute()
         except Exception as exc:
-            logger.warning("Không cập nhật được resolved trên Supabase (đã cập nhật bộ nhớ): %s", exc)
+            _raise_supabase_503(f"xử lý cảnh báo cho {code}", exc)
+    else:
+        record["alerts"] = alerts
+        record["updated_by"] = "ADMIN"
+        record["updated_at"] = now_iso
 
     return resolved_count
 
 
 def _to_bag_summary(record: dict[str, Any]) -> BagSummaryResponse:
     code = record["short_id"]
-    raw_alerts = _get_alerts_for_bag(code)
-    phone = record.get("contact_phone") or MOCK_CONTACT_PHONES.get(code)
+    raw_alerts = _normalize_alerts_list(record.get("alerts"), code)
+    phone = record.get("contact_phone")
     summary_alerts = [
         BagSummaryAlert(
             id=str(a["id"]),
@@ -490,26 +603,31 @@ def _to_bag_summary(record: dict[str, Any]) -> BagSummaryResponse:
         flight_no=record["flight_no"],
         status=record["status"],
         photo_base64=record.get("photo_base64"),
+        updated_by=record.get("updated_by"),
         created_at=str(record["created_at"]),
+        updated_at=str(record["updated_at"]) if record.get("updated_at") else None,
         has_contact_phone=bool(phone),
         contact_phone_masked=_mask_contact_phone(phone),
         alerts=summary_alerts,
     )
 
 
-def _to_bag_response(record: dict[str, Any]) -> BagResponse:
+def _to_bag_response(record: dict[str, Any], include_contact_phone: bool = False) -> BagResponse:
     code = record["short_id"]
-    phone = record.get("contact_phone") or MOCK_CONTACT_PHONES.get(code)
-    alerts = [BagAlertRecord(**a) for a in _get_alerts_for_bag(code)]
+    phone = record.get("contact_phone") if include_contact_phone else None
+    alerts = [BagAlertRecord(**a) for a in _normalize_alerts_list(record.get("alerts"), code)]
+    qr_data = record.get("qr_base64") or generate_qr_base64(code)
     return BagResponse(
-        id=str(record["id"]),
+        id=str(record.get("id") or code),
         short_id=code,
         flight_no=record["flight_no"],
         status=record["status"],
         photo_base64=record.get("photo_base64"),
         contact_phone=phone,
+        updated_by=record.get("updated_by"),
         created_at=str(record["created_at"]),
-        qr_base64=generate_qr_base64(code),
+        updated_at=str(record["updated_at"]) if record.get("updated_at") else None,
+        qr_base64=qr_data,
         alerts=alerts,
     )
 
@@ -670,27 +788,89 @@ def health_check() -> dict[str, Any]:
     }
 
 
+@app.get("/api/admin/verify")
+def verify_admin_pin(
+    request: Request,
+    x_admin_pin: Optional[str] = Header(default=None, alias="X-Admin-Pin"),
+) -> dict[str, Any]:
+    """Xác thực mã PIN nhân viên kèm giới hạn thử sai theo IP (tối đa 5 lần/60s)."""
+    client_ip = _get_client_ip(request)
+    now = time.monotonic()
+    recent_failures = [
+        ts for ts in PIN_FAILED_ATTEMPTS.get(client_ip, []) if now - ts < PIN_FAIL_WINDOW_SECONDS
+    ]
+    PIN_FAILED_ATTEMPTS[client_ip] = recent_failures
+
+    if len(recent_failures) >= PIN_MAX_FAILURES:
+        raise HTTPException(
+            status_code=429,
+            detail="Thử sai quá nhiều lần, vui lòng đợi 1 phút",
+        )
+
+    if not _is_valid_admin_pin(x_admin_pin):
+        recent_failures.append(now)
+        PIN_FAILED_ATTEMPTS[client_ip] = recent_failures
+        if len(recent_failures) > PIN_MAX_FAILURES:
+            raise HTTPException(
+                status_code=429,
+                detail="Thử sai quá nhiều lần, vui lòng đợi 1 phút",
+            )
+        raise HTTPException(status_code=401, detail="Mã PIN nhân viên không đúng")
+
+    PIN_FAILED_ATTEMPTS.pop(client_ip, None)
+    return {"verified": True, "message": "Xác thực nhân viên thành công."}
+
+
 @app.get("/api/bags", response_model=list[BagSummaryResponse])
-def list_bags() -> list[BagSummaryResponse]:
-    """Lấy danh sách tổng quan hành lý (không kèm qr_base64 nặng) cho Admin Dashboard."""
+def list_bags(
+    x_admin_pin: Optional[str] = Header(default=None, alias="X-Admin-Pin"),
+) -> list[BagSummaryResponse]:
+    """Lấy danh sách tổng quan hành lý (bắt buộc X-Admin-Pin, không kèm qr_base64 nặng)."""
+    _require_admin_pin(x_admin_pin)
     return [_to_bag_summary(record) for record in _list_bag_records()]
 
 
 @app.patch("/api/bags/{short_id}/alerts/resolve", response_model=BagAlertResolveResponse)
-def resolve_bag_alerts(short_id: str) -> BagAlertResolveResponse:
-    """Admin: Đánh dấu đã xử lý toàn bộ cảnh báo đỏ của hành lý."""
+def resolve_bag_alerts(
+    short_id: str,
+    x_admin_pin: Optional[str] = Header(default=None, alias="X-Admin-Pin"),
+) -> BagAlertResolveResponse:
+    """Admin: Đánh dấu đã xử lý toàn bộ cảnh báo đỏ của hành lý (bắt buộc X-Admin-Pin)."""
+    _require_admin_pin(x_admin_pin)
     record = _get_bag_record(short_id)
     if not record:
         raise HTTPException(
             status_code=404,
             detail=f"Không tìm thấy hành lý với mã '{_normalize_short_id(short_id)}'.",
         )
-    count = _resolve_alerts_for_bag(record["short_id"])
+    count = _resolve_alerts_for_bag(record)
     return BagAlertResolveResponse(
         success=True,
         short_id=record["short_id"],
         resolved_count=count,
         message="Đã đánh dấu xử lý cảnh báo hành lý thành công.",
+    )
+
+
+@app.patch("/api/flights/{flight_no}/status", response_model=FlightStatusUpdateResponse)
+def update_flight_status(
+    flight_no: str,
+    payload: FlightStatusUpdateRequest,
+    x_admin_pin: Optional[str] = Header(default=None, alias="X-Admin-Pin"),
+) -> FlightStatusUpdateResponse:
+    """Admin: Cập nhật chặng hàng loạt theo mã chuyến bay (mặc định bỏ qua vali đã DELIVERED)."""
+    _require_admin_pin(x_admin_pin)
+    normalized_flight = flight_no.strip().upper()
+    if not normalized_flight:
+        raise HTTPException(status_code=400, detail="Mã chuyến bay không được để trống.")
+
+    updated_count = _bulk_update_flight_status(
+        normalized_flight, payload.status, payload.include_delivered
+    )
+    return FlightStatusUpdateResponse(
+        flight_no=normalized_flight,
+        new_status=payload.status,
+        updated_count=updated_count,
     )
 
 
@@ -709,7 +889,10 @@ async def scan_item(file: UploadFile = File(...)) -> ScanItemResponse:
 
 
 @app.post("/api/bags", response_model=BagResponse, status_code=201)
-def create_bag(payload: BagCreateRequest) -> BagResponse:
+def create_bag(
+    payload: BagCreateRequest,
+    x_admin_pin: Optional[str] = Header(default=None, alias="X-Admin-Pin"),
+) -> BagResponse:
     """Khâu 2: Đăng ký hành lý mới, sinh short_id không trùng và mã QR in-memory."""
     flight_no = payload.flight_no.strip().upper()
     if not flight_no:
@@ -718,42 +901,74 @@ def create_bag(payload: BagCreateRequest) -> BagResponse:
     validated_phone = _sanitize_and_validate_phone(payload.contact_phone)
     short_id = _generate_unique_short_id()
     compressed_photo = compress_photo_base64_if_needed(payload.photo_base64)
+    qr_data = generate_qr_base64(short_id)
+    now_iso = _now_iso()
+    created_by = "ADMIN" if _is_valid_admin_pin(x_admin_pin) else "PASSENGER"
 
     record = {
         "id": str(uuid.uuid4()),
         "short_id": short_id,
         "flight_no": flight_no,
+        "contact_phone": validated_phone,
         "status": "CHECKED_IN",
         "photo_base64": compressed_photo,
-        "contact_phone": validated_phone,
-        "created_at": _now_iso(),
+        "qr_base64": qr_data,
+        "alerts": [],
+        "updated_by": created_by,
+        "created_at": now_iso,
+        "updated_at": now_iso,
     }
     saved = _insert_bag_record(record)
-    return _to_bag_response(saved)
+    return _to_bag_response(saved, include_contact_phone=True)
 
 
 @app.get("/api/bags/{short_id}", response_model=BagResponse)
-def get_bag(short_id: str) -> BagResponse:
-    """Khâu 3: Tra cứu thông tin, trạng thái và mã QR của hành lý theo short_id."""
+def get_bag(
+    short_id: str,
+    x_admin_pin: Optional[str] = Header(default=None, alias="X-Admin-Pin"),
+) -> BagResponse:
+    """Khâu 3: Tra cứu hành lý. Chỉ trả contact_phone đầy đủ khi có X-Admin-Pin hợp lệ."""
     record = _get_bag_record(short_id)
     if not record:
         raise HTTPException(
             status_code=404,
             detail=f"Không tìm thấy hành lý với mã '{_normalize_short_id(short_id)}'.",
         )
-    return _to_bag_response(record)
+    return _to_bag_response(record, include_contact_phone=_is_valid_admin_pin(x_admin_pin))
 
 
 @app.patch("/api/bags/{short_id}/status", response_model=BagResponse)
-def update_bag_status(short_id: str, payload: BagStatusUpdateRequest) -> BagResponse:
-    """Admin: Cập nhật trạng thái chặng hành lý (4 chặng cố định)."""
-    updated = _update_bag_status_record(short_id, payload.status)
+def update_bag_status(
+    short_id: str,
+    payload: BagStatusUpdateRequest,
+    x_admin_pin: Optional[str] = Header(default=None, alias="X-Admin-Pin"),
+) -> BagResponse:
+    """Cập nhật chặng: Admin đổi mọi chặng; Hành khách không PIN chỉ đổi CAROUSEL -> DELIVERED."""
+    record = _get_bag_record(short_id)
+    if not record:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Không tìm thấy hành lý với mã '{_normalize_short_id(short_id)}'.",
+        )
+
+    is_admin = _is_valid_admin_pin(x_admin_pin)
+    if not is_admin:
+        if not (record.get("status") == "CAROUSEL" and payload.status == "DELIVERED"):
+            raise HTTPException(
+                status_code=403,
+                detail="Chỉ nhân viên quản trị mới có quyền thực hiện chuyển chặng này.",
+            )
+        actor = "PASSENGER"
+    else:
+        actor = "ADMIN"
+
+    updated = _update_bag_status_record(record["short_id"], payload.status, actor)
     if not updated:
         raise HTTPException(
             status_code=404,
             detail=f"Không tìm thấy hành lý với mã '{_normalize_short_id(short_id)}'.",
         )
-    return _to_bag_response(updated)
+    return _to_bag_response(updated, include_contact_phone=is_admin)
 
 
 @app.post("/api/bags/{short_id}/alert", response_model=BagAlertResponse)
@@ -765,7 +980,7 @@ def create_bag_alert(short_id: str, payload: BagAlertRequest) -> BagAlertRespons
             status_code=404,
             detail=f"Không tìm thấy hành lý với mã '{_normalize_short_id(short_id)}'.",
         )
-    alert_dict = _save_alert_record(record["short_id"], payload.message)
+    alert_dict = _save_alert_record(record, payload.message)
     alert = BagAlertRecord(**alert_dict)
     return BagAlertResponse(
         success=True,
