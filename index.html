@@ -2157,45 +2157,39 @@
 
       function renderAirlineOptions() {
         const items = Object.values(AIRLINE_DEFAULTS);
-        const vnAirlines = items.filter((a) => a.region === "VN");
-        const intlAirlines = items.filter((a) => a.region === "INTL");
+        const targetRegion = selectedFlightType === "INTERNATIONAL" ? "INTL" : "VN";
+        const filteredAirlines = items.filter((a) => a.region === targetRegion);
+        const allowedCodes = new Set(filteredAirlines.map((a) => a.code));
+        allowedCodes.add("OTHER");
 
-        // Nếu đang ở chặng Nội địa mà hãng cũ thuộc nhóm quốc tế -> bắt buộc reset về OTHER và lưu lại localStorage
-        const currentRule = AIRLINE_DEFAULTS[selectedAirline];
-        if (selectedFlightType === "DOMESTIC" && (!currentRule || !currentRule.supports_domestic)) {
-          selectedAirline = "OTHER";
-          saveScanPrefs();
-        }
-
+        // Xóa danh sách cũ và tạo lại hoàn toàn bằng appendChild (tương thích iOS Safari & Chrome)
         airlineSelect.replaceChildren();
 
-        const vnGroup = document.createElement("optgroup");
-        vnGroup.label = "Hãng hàng không Việt Nam";
-        vnAirlines.forEach((a) => {
+        const group = document.createElement("optgroup");
+        group.label =
+          targetRegion === "INTL"
+            ? "Hãng hàng không quốc tế"
+            : "Hãng hàng không Việt Nam";
+
+        filteredAirlines.forEach((a) => {
           const opt = document.createElement("option");
           opt.value = a.code;
           opt.textContent = a.name;
-          vnGroup.appendChild(opt);
+          group.appendChild(opt);
         });
-        airlineSelect.appendChild(vnGroup);
-
-        if (selectedFlightType === "INTERNATIONAL" && intlAirlines.length > 0) {
-          const intlGroup = document.createElement("optgroup");
-          intlGroup.label = "Hãng hàng không quốc tế";
-          intlAirlines.forEach((a) => {
-            const opt = document.createElement("option");
-            opt.value = a.code;
-            opt.textContent = a.name;
-            intlGroup.appendChild(opt);
-          });
-          airlineSelect.appendChild(intlGroup);
-        }
+        airlineSelect.appendChild(group);
 
         const otherOpt = document.createElement("option");
         otherOpt.value = "OTHER";
-        otherOpt.textContent = (AIRLINE_DEFAULTS.OTHER && AIRLINE_DEFAULTS.OTHER.name) || "Hãng khác (Chung)";
+        otherOpt.textContent =
+          (AIRLINE_DEFAULTS.OTHER && AIRLINE_DEFAULTS.OTHER.name) || "Hãng khác (Chung)";
         airlineSelect.appendChild(otherOpt);
 
+        // Nếu mã hãng đang chọn không nằm trong danh sách vừa render -> reset về OTHER và lưu localStorage
+        if (!allowedCodes.has(selectedAirline)) {
+          selectedAirline = "OTHER";
+          saveScanPrefs();
+        }
         airlineSelect.value = selectedAirline;
       }
 
@@ -2227,11 +2221,8 @@
 
       [flightDomesticBtn, flightInternationalBtn].forEach((btn) => {
         btn.addEventListener("click", () => {
-          selectedFlightType = btn.dataset.flightType === "INTERNATIONAL" ? "INTERNATIONAL" : "DOMESTIC";
-          const currentRule = AIRLINE_DEFAULTS[selectedAirline];
-          if (selectedFlightType === "DOMESTIC" && (!currentRule || !currentRule.supports_domestic)) {
-            selectedAirline = "OTHER";
-          }
+          selectedFlightType =
+            btn.dataset.flightType === "INTERNATIONAL" ? "INTERNATIONAL" : "DOMESTIC";
           saveScanPrefs();
           updateAirlineSummaryUI();
         });
