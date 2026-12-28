@@ -410,6 +410,69 @@
       background-color: var(--brand-soft);
     }
 
+    .upload-box-primary {
+      border-color: #93C5FD;
+      background-color: #FFFFFF;
+    }
+
+    .upload-box-primary .upload-icon-circle {
+      background-color: var(--brand);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(11, 60, 109, 0.24);
+    }
+
+    .upload-actions-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+      margin-top: 6px;
+    }
+
+    .upload-action-btn {
+      min-height: 44px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease), opacity 150ms var(--ease);
+    }
+
+    .upload-action-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .upload-action-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .upload-action-camera {
+      background-color: var(--brand);
+      color: #FFFFFF;
+      border: 1.5px solid var(--brand);
+    }
+
+    .upload-action-camera:hover:not(:disabled) {
+      background-color: var(--brand-hover);
+    }
+
+    .upload-action-gallery {
+      background-color: #FFFFFF;
+      color: var(--brand);
+      border: 1.5px solid var(--brand);
+    }
+
+    .upload-action-gallery:hover:not(:disabled) {
+      background-color: var(--brand-soft);
+    }
+
     .upload-icon-circle {
       width: 56px;
       height: 56px;
@@ -527,7 +590,16 @@
     .airline-controls {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 8px;
+      gap: 10px;
+    }
+
+    .airline-field-label {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      letter-spacing: 0.01em;
     }
 
     .airline-select {
@@ -561,7 +633,7 @@
 
     .flight-toggle-btn {
       min-height: 40px;
-      border: none;
+      border: 1.5px solid transparent;
       border-radius: 7px;
       background: transparent;
       color: var(--text-secondary);
@@ -569,13 +641,13 @@
       font-size: 14px;
       font-weight: 700;
       cursor: pointer;
-      transition: background-color 140ms var(--ease), color 140ms var(--ease);
+      transition: background-color 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
     }
 
     .flight-toggle-btn.active {
-      background-color: var(--brand);
-      color: #FFFFFF;
-      box-shadow: 0 1px 4px rgba(11, 60, 109, 0.22);
+      background-color: var(--brand-soft);
+      color: var(--brand);
+      border-color: #93C5FD;
     }
 
     .airline-summary-text {
@@ -614,7 +686,82 @@
       margin-bottom: 3px;
     }
 
-    /* Hướng dẫn 3 mức màu nhỏ gọn */
+    /* Lối tắt tra cứu nhanh (Quick Check) */
+    .quick-check-section {
+      margin-top: 14px;
+    }
+
+    .quick-check-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 6px;
+    }
+
+    .quick-tag-btn {
+      min-height: 38px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background-color: #FFFFFF;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 140ms var(--ease);
+    }
+
+    .quick-tag-btn:hover,
+    .quick-tag-btn.active {
+      border-color: var(--brand);
+      background-color: var(--brand-soft);
+      color: var(--brand);
+    }
+
+    .info-drawer-card {
+      margin-top: 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border);
+      background-color: var(--bg-canvas);
+      font-size: 13px;
+    }
+
+    .info-drawer-card.level-GREEN { background-color: var(--green-bg); border-color: var(--green-border); }
+    .info-drawer-card.level-YELLOW { background-color: var(--yellow-bg); border-color: var(--yellow-border); }
+    .info-drawer-card.level-RED { background-color: var(--red-bg); border-color: var(--red-border); }
+
+    .info-drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .info-close-btn {
+      min-height: 30px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background-color: #FFFFFF;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .example-list {
+      margin: 6px 0 0;
+      padding-left: 18px;
+      color: var(--text-primary);
+      line-height: 1.55;
+    }
+
+    /* Hướng dẫn 3 mức màu nhỏ gọn (bấm xem ví dụ) */
     .legend-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -623,12 +770,24 @@
     }
 
     .legend-item {
-      padding: 10px 8px;
+      min-height: 44px;
+      padding: 8px 6px;
       border-radius: var(--radius-sm);
       text-align: center;
+      font-family: inherit;
       font-size: 12px;
       font-weight: 700;
-      border: 1px solid transparent;
+      border: 1.5px solid transparent;
+      cursor: pointer;
+      transition: transform 120ms var(--ease), box-shadow 140ms var(--ease);
+    }
+
+    .legend-item:active {
+      transform: scale(0.98);
+    }
+
+    .legend-item.active {
+      box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.14);
     }
 
     .legend-green { background: var(--green-bg); border-color: var(--green-border); color: #15803D; }
@@ -1043,17 +1202,23 @@
           <!-- Bộ chọn Hãng bay & Chặng bay (tối ưu cho điện thoại nhỏ) -->
           <div class="airline-panel" role="region" aria-label="Chọn hãng bay và chặng bay">
             <div class="airline-controls">
-              <select id="airlineSelect" class="airline-select" aria-label="Chọn hãng bay">
-                <option value="VN">Vietnam Airlines</option>
-                <option value="VJ">Vietjet Air</option>
-                <option value="QH">Bamboo Airways</option>
-                <option value="VU">Vietravel Airlines</option>
-                <option value="OTHER" selected>Hãng khác (Chung)</option>
-              </select>
+              <div>
+                <label for="airlineSelect" class="airline-field-label">Hãng bay</label>
+                <select id="airlineSelect" class="airline-select">
+                  <option value="VN">Vietnam Airlines</option>
+                  <option value="VJ">Vietjet Air</option>
+                  <option value="QH">Bamboo Airways</option>
+                  <option value="VU">Vietravel Airlines</option>
+                  <option value="OTHER" selected>Hãng khác (Chung)</option>
+                </select>
+              </div>
 
-              <div class="flight-toggle" role="group" aria-label="Chọn chặng bay">
-                <button type="button" id="flightDomesticBtn" class="flight-toggle-btn active" data-flight-type="DOMESTIC">Nội địa</button>
-                <button type="button" id="flightInternationalBtn" class="flight-toggle-btn" data-flight-type="INTERNATIONAL">Quốc tế</button>
+              <div>
+                <span class="airline-field-label">Chặng bay</span>
+                <div class="flight-toggle" role="group" aria-label="Chọn chặng bay">
+                  <button type="button" id="flightDomesticBtn" class="flight-toggle-btn active" data-flight-type="DOMESTIC">Nội địa</button>
+                  <button type="button" id="flightInternationalBtn" class="flight-toggle-btn" data-flight-type="INTERNATIONAL">Quốc tế</button>
+                </div>
               </div>
             </div>
             <p id="airlineSummaryText" class="airline-summary-text">
@@ -1064,6 +1229,7 @@
             </p>
           </div>
 
+          <!-- 2 input riêng: Camera sau và Thư viện ảnh -->
           <input
             type="file"
             id="scanFileInput"
@@ -1071,21 +1237,73 @@
             accept="image/*"
             capture="environment"
           />
-          <label for="scanFileInput" class="upload-box" id="scanDropLabel">
+          <input
+            type="file"
+            id="scanGalleryInput"
+            class="hidden-input"
+            accept="image/*"
+          />
+
+          <div id="scanDropZone" class="upload-box upload-box-primary" role="button" tabindex="0" aria-label="Chạm để chụp hoặc chọn ảnh đồ dùng">
             <div class="upload-icon-circle" aria-hidden="true">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
                 <circle cx="12" cy="13" r="3"/>
               </svg>
             </div>
             <span class="upload-title">Chạm để chụp hoặc chọn ảnh đồ dùng</span>
             <span class="upload-sub">VD: pin dự phòng, củ sạc, kéo, bình xịt...</span>
-          </label>
 
-          <div class="legend-grid" aria-label="Chú thích 3 mức an toàn">
-            <div class="legend-item legend-green">Xanh: Được mang</div>
-            <div class="legend-item legend-yellow">Vàng: Kiểm tra tay</div>
-            <div class="legend-item legend-red">Đỏ: Vật phẩm cấm</div>
+            <div class="upload-actions-row">
+              <button type="button" id="scanCameraBtn" class="upload-action-btn upload-action-camera">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                  <circle cx="12" cy="13" r="3"/>
+                </svg>
+                <span>Chụp ảnh</span>
+              </button>
+              <button type="button" id="scanGalleryBtn" class="upload-action-btn upload-action-gallery">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
+                  <circle cx="9" cy="9" r="2"/>
+                  <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+                </svg>
+                <span>Chọn từ thư viện</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Lối tắt tra cứu nhanh bằng chữ (Quick Check) -->
+          <div class="quick-check-section" aria-label="Tra cứu nhanh bằng chữ">
+            <span class="airline-field-label">Tra cứu nhanh phổ biến</span>
+            <div class="quick-check-tags" id="quickCheckTags">
+              <button type="button" class="quick-tag-btn" data-quick="powerbank">Pin dự phòng</button>
+              <button type="button" class="quick-tag-btn" data-quick="liquid">Chất lỏng / Mỹ phẩm</button>
+              <button type="button" class="quick-tag-btn" data-quick="sharp">Kéo / Dao cạo</button>
+              <button type="button" class="quick-tag-btn" data-quick="laptop">Laptop</button>
+            </div>
+            <div id="quickCheckBox" class="info-drawer-card hidden" role="region" aria-live="polite">
+              <div class="info-drawer-head">
+                <strong id="quickCheckTitle" style="font-size:14px;"></strong>
+                <button type="button" id="closeQuickCheckBtn" class="info-close-btn">Đóng</button>
+              </div>
+              <div id="quickCheckSecurity" style="color:var(--text-primary);margin-bottom:4px;"></div>
+              <div id="quickCheckAirline" style="color:var(--brand);font-weight:600;"></div>
+            </div>
+          </div>
+
+          <!-- 3 nhãn Xanh / Vàng / Đỏ bấm xem ví dụ nhanh -->
+          <div class="legend-grid" role="group" aria-label="Xem ví dụ 3 mức an toàn">
+            <button type="button" class="legend-item legend-green" data-legend="GREEN">Xanh: Được mang</button>
+            <button type="button" class="legend-item legend-yellow" data-legend="YELLOW">Vàng: Kiểm tra tay</button>
+            <button type="button" class="legend-item legend-red" data-legend="RED">Đỏ: Vật phẩm cấm</button>
+          </div>
+          <div id="legendExamplesBox" class="info-drawer-card hidden" role="region" aria-live="polite">
+            <div class="info-drawer-head">
+              <strong id="legendExamplesTitle" style="font-size:14px;"></strong>
+              <button type="button" id="closeLegendExamplesBtn" class="info-close-btn">Đóng</button>
+            </div>
+            <ul id="legendExamplesList" class="example-list"></ul>
           </div>
         </div>
 
@@ -1636,6 +1854,10 @@
       let selectedFlightType = "DOMESTIC";
 
       const scanFileInput = $("scanFileInput");
+      const scanGalleryInput = $("scanGalleryInput");
+      const scanDropZone = $("scanDropZone");
+      const scanCameraBtn = $("scanCameraBtn");
+      const scanGalleryBtn = $("scanGalleryBtn");
       const scanUploadCard = $("scanUploadCard");
       const scanPreviewWrap = $("scanPreviewWrap");
       const scanPreviewImg = $("scanPreviewImg");
@@ -1648,6 +1870,157 @@
       const scanAirlineBlock = $("scanAirlineBlock");
       const scanAirlineNote = $("scanAirlineNote");
       const scanRetryBtn = $("scanRetryBtn");
+
+      const quickCheckTags = $("quickCheckTags");
+      const quickCheckBox = $("quickCheckBox");
+      const quickCheckTitle = $("quickCheckTitle");
+      const quickCheckSecurity = $("quickCheckSecurity");
+      const quickCheckAirline = $("quickCheckAirline");
+      const closeQuickCheckBtn = $("closeQuickCheckBtn");
+      let activeQuickKey = null;
+
+      const legendExamplesBox = $("legendExamplesBox");
+      const legendExamplesTitle = $("legendExamplesTitle");
+      const legendExamplesList = $("legendExamplesList");
+      const closeLegendExamplesBtn = $("closeLegendExamplesBtn");
+      let activeLegendLevel = null;
+
+      const QUICK_CHECK_DATA = {
+        powerbank: {
+          level: "YELLOW",
+          title: "Pin dự phòng — Vàng (Chỉ xách tay)",
+          security: "An ninh chung (CAAV): Tuyệt đối KHÔNG để trong hành lý ký gửi. Chỉ mang theo hành lý xách tay, dung lượng ≤ 100Wh (khoảng 27.000mAh) và để nhân viên kiểm tra thông số.",
+          isBattery: true
+        },
+        liquid: {
+          level: "YELLOW",
+          title: "Chất lỏng / Mỹ phẩm — Vàng (Có điều kiện)",
+          security: "An ninh chung (CAAV): Cần đóng gói kín tránh rò rỉ. Chặng Nội địa không giới hạn 100ml với đồ uống/mỹ phẩm thông thường; chặng Quốc tế bắt buộc kiểm soát nghiêm ngặt.",
+          isLiquid: true
+        },
+        sharp: {
+          level: "RED",
+          title: "Kéo / Dao cạo — Đỏ (Cấm mang lên khoang khách)",
+          security: "An ninh chung (CAAV): Kéo mũi nhọn, dao, lưỡi lam rời không được phép mang trong hành lý xách tay (chỉ xem xét ký gửi nếu đóng gói an toàn đúng quy định)."
+        },
+        laptop: {
+          level: "GREEN",
+          title: "Laptop — Xanh (Nên mang xách tay)",
+          security: "An ninh chung (CAAV): Được phép mang theo hành lý xách tay. Khi qua cửa soi chiếu cần lấy laptop ra khỏi ba lô đặt riêng vào khay nhựa.",
+          isBattery: true
+        }
+      };
+
+      const LEGEND_EXAMPLES = {
+        GREEN: {
+          title: "Xanh: Được mang theo bình thường",
+          items: [
+            "Quần áo, giày dép, khăn choàng, đồ dùng cá nhân khô.",
+            "Củ sạc, cáp sạc điện thoại không chứa pin lithium.",
+            "Laptop, điện thoại, máy ảnh (khuyến nghị mang xách tay).",
+            "Thuốc cá nhân dạng viên (nên giữ nguyên vỉ/đơn thuốc)."
+          ]
+        },
+        YELLOW: {
+          title: "Vàng: Có điều kiện / Cần kiểm tra tay",
+          items: [
+            "Pin sạc dự phòng (bắt buộc xách tay, dung lượng ≤ 100Wh).",
+            "Chất lỏng, mỹ phẩm, nước hoa (Quốc tế: ≤ 100ml/chai, tổng ≤ 1L trong túi zip).",
+            "Đồ điện tử lớn, thiết bị y tế cá nhân có pin lithium.",
+            "Vật phẩm hình dáng lạ hoặc ảnh mờ cần nhân viên xác minh."
+          ]
+        },
+        RED: {
+          title: "Đỏ: Vật phẩm cấm mang lên khoang khách",
+          items: [
+            "Dao, kéo mũi nhọn, dao rọc giấy, lưỡi dao cạo rời.",
+            "Xăng dầu, bình gas mini, cồn dễ cháy nồng độ cao.",
+            "Pháo, chất nổ, bình xịt hơi cay, dụng cụ tự vệ nguy hiểm."
+          ]
+        }
+      };
+
+      function renderQuickCheck(key) {
+        const item = QUICK_CHECK_DATA[key];
+        if (!item) {
+          activeQuickKey = null;
+          quickCheckBox.classList.add("hidden");
+          quickCheckTags.querySelectorAll(".quick-tag-btn").forEach((b) => b.classList.remove("active"));
+          return;
+        }
+
+        activeQuickKey = key;
+        const rule = AIRLINE_DEFAULTS[selectedAirline] || AIRLINE_DEFAULTS.OTHER;
+        const parts = [`${rule.name}: ${rule.carry_on_summary}`];
+
+        if (selectedFlightType === "INTERNATIONAL") {
+          parts.push("Chặng Quốc tế: Chất lỏng/mỹ phẩm xách tay tối đa 100ml/chai (tổng ≤ 1L trong túi zip trong suốt).");
+          if (item.isBattery) {
+            parts.push("Pin lithium 100Wh–160Wh cần hãng chấp thuận trước và bắt buộc để hành lý xách tay.");
+          }
+        } else {
+          parts.push("Chặng Nội địa (tham khảo hạng Phổ thông tiêu chuẩn).");
+        }
+
+        quickCheckBox.className = "info-drawer-card level-" + item.level;
+        quickCheckTitle.textContent = item.title;
+        quickCheckSecurity.textContent = item.security;
+        quickCheckAirline.textContent = parts.join(" ");
+
+        quickCheckTags.querySelectorAll(".quick-tag-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.quick === key);
+        });
+      }
+
+      quickCheckTags.querySelectorAll(".quick-tag-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.quick;
+          if (activeQuickKey === key) {
+            renderQuickCheck(null);
+          } else {
+            renderQuickCheck(key);
+          }
+        });
+      });
+
+      closeQuickCheckBtn.addEventListener("click", () => renderQuickCheck(null));
+
+      function renderLegendExamples(level) {
+        const info = LEGEND_EXAMPLES[level];
+        if (!info) {
+          activeLegendLevel = null;
+          legendExamplesBox.classList.add("hidden");
+          document.querySelectorAll(".legend-grid .legend-item").forEach((b) => b.classList.remove("active"));
+          return;
+        }
+
+        activeLegendLevel = level;
+        legendExamplesBox.className = "info-drawer-card level-" + level;
+        legendExamplesTitle.textContent = info.title;
+        legendExamplesList.replaceChildren();
+        info.items.forEach((txt) => {
+          const li = document.createElement("li");
+          li.textContent = txt;
+          legendExamplesList.appendChild(li);
+        });
+
+        document.querySelectorAll(".legend-grid .legend-item").forEach((b) => {
+          b.classList.toggle("active", b.dataset.legend === level);
+        });
+      }
+
+      document.querySelectorAll(".legend-grid .legend-item").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const level = btn.dataset.legend;
+          if (activeLegendLevel === level) {
+            renderLegendExamples(null);
+          } else {
+            renderLegendExamples(level);
+          }
+        });
+      });
+
+      closeLegendExamplesBtn.addEventListener("click", () => renderLegendExamples(null));
 
       function loadScanPrefs() {
         try {
@@ -1687,6 +2060,11 @@
             ? " Quốc tế: chất lỏng ≤ 100ml/chai (tổng ≤ 1L)."
             : "";
         airlineSummaryText.textContent = `${rule.carry_on_summary}${intlHint}`;
+
+        // Tự động cập nhật hộp Quick Check nếu đang mở
+        if (activeQuickKey) {
+          renderQuickCheck(activeQuickKey);
+        }
       }
 
       airlineSelect.addEventListener("change", () => {
@@ -1730,6 +2108,7 @@
 
       function resetScanTab() {
         scanFileInput.value = "";
+        scanGalleryInput.value = "";
         scanUploadCard.classList.remove("hidden");
         scanPreviewWrap.classList.add("hidden");
         scanLoadingBox.classList.add("hidden");
@@ -1759,13 +2138,14 @@
         scanRetryBtn.classList.remove("hidden");
       }
 
-      scanFileInput.addEventListener("change", async (event) => {
-        if (isScanning) return;
-        const file = event.target.files && event.target.files[0];
-        if (!file) return;
+      async function handleScanFile(file) {
+        if (isScanning || !file) return;
 
         isScanning = true;
         scanFileInput.disabled = true;
+        scanGalleryInput.disabled = true;
+        scanCameraBtn.disabled = true;
+        scanGalleryBtn.disabled = true;
         scanRetryBtn.disabled = true;
 
         // Hiển thị ảnh xem trước
@@ -1820,9 +2200,44 @@
         } finally {
           isScanning = false;
           scanFileInput.disabled = false;
+          scanGalleryInput.disabled = false;
+          scanCameraBtn.disabled = false;
+          scanGalleryBtn.disabled = false;
           scanRetryBtn.disabled = false;
           scanLoadingBox.classList.add("hidden");
         }
+      }
+
+      // Click khung nét đứt mở chọn ảnh; 2 nút phụ stopPropagation chống mở chồng 2 hộp thoại
+      scanDropZone.addEventListener("click", () => {
+        if (!isScanning) scanGalleryInput.click();
+      });
+
+      scanDropZone.addEventListener("keydown", (event) => {
+        if ((event.key === "Enter" || event.key === " ") && !isScanning) {
+          event.preventDefault();
+          scanGalleryInput.click();
+        }
+      });
+
+      scanCameraBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (!isScanning) scanFileInput.click();
+      });
+
+      scanGalleryBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (!isScanning) scanGalleryInput.click();
+      });
+
+      scanFileInput.addEventListener("change", (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (file) handleScanFile(file);
+      });
+
+      scanGalleryInput.addEventListener("change", (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (file) handleScanFile(file);
       });
 
       scanRetryBtn.addEventListener("click", resetScanTab);
