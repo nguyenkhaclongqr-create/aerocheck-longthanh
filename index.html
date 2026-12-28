@@ -794,6 +794,188 @@
     .legend-yellow { background: var(--yellow-bg); border-color: var(--yellow-border); color: #B45309; }
     .legend-red { background: var(--red-bg); border-color: var(--red-border); color: #B91C1C; }
 
+    /* Bảng tra cứu quy định hàng hóa phổ biến (CAAV) */
+    .reg-accordion {
+      margin-top: 14px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+
+    .reg-toggle-btn {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border-strong);
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
+    }
+
+    .reg-toggle-btn:hover {
+      border-color: var(--brand);
+      background-color: var(--brand-soft);
+    }
+
+    .reg-chevron {
+      flex-shrink: 0;
+      color: var(--brand);
+      transition: transform 180ms var(--ease);
+    }
+
+    .reg-toggle-btn[aria-expanded="true"] .reg-chevron {
+      transform: rotate(180deg);
+    }
+
+    .reg-body {
+      margin-top: 10px;
+    }
+
+    .reg-search-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-strong);
+      background-color: #FFFFFF;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      outline: none;
+      margin-bottom: 10px;
+    }
+
+    .reg-search-input:focus {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(11, 60, 109, 0.14);
+    }
+
+    .reg-filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .reg-filter-btn {
+      min-height: 36px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background-color: #FFFFFF;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 140ms var(--ease);
+    }
+
+    .reg-filter-btn.active {
+      background-color: var(--brand-soft);
+      border-color: var(--brand);
+      color: var(--brand);
+    }
+
+    .reg-card-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .reg-item-card {
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background-color: #FFFFFF;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    .reg-item-card.intl-highlight {
+      border-color: #93C5FD;
+      background-color: #F8FBFF;
+    }
+
+    .reg-item-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .reg-item-name {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1.35;
+      flex: 1;
+      min-width: 150px;
+    }
+
+    .reg-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .reg-badge-GREEN { background-color: var(--green-bg); color: #15803D; border: 1px solid var(--green-border); }
+    .reg-badge-YELLOW { background-color: var(--yellow-bg); color: #B45309; border: 1px solid var(--yellow-border); }
+    .reg-badge-RED { background-color: var(--red-bg); color: #B91C1C; border: 1px solid var(--red-border); }
+
+    .reg-item-note {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .reg-intl-tag {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background-color: var(--yellow-bg);
+      border: 1px solid var(--yellow-border);
+      color: #92400E;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+
+    .reg-empty-hint {
+      padding: 16px 12px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .reg-footer-note {
+      margin: 10px 0 0;
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
     /* Thẻ QR hành lý */
     .ticket-card {
       background-color: #FFFFFF;
@@ -1374,6 +1556,43 @@
               <button type="button" id="closeLegendExamplesBtn" class="info-close-btn">Đóng</button>
             </div>
             <ul id="legendExamplesList" class="example-list"></ul>
+          </div>
+
+          <!-- Bảng tra cứu quy định hàng hóa phổ biến (thu gọn mặc định) -->
+          <div class="reg-accordion" role="region" aria-label="Bảng quy định hàng hóa phổ biến">
+            <button
+              type="button"
+              id="toggleRegTableBtn"
+              class="reg-toggle-btn"
+              aria-expanded="false"
+              aria-controls="regTableBody"
+            >
+              <span>Bảng quy định hàng hóa phổ biến</span>
+              <svg class="reg-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </button>
+
+            <div id="regTableBody" class="reg-body hidden">
+              <input
+                type="search"
+                id="regSearchInput"
+                class="reg-search-input"
+                placeholder="Tìm nhanh (VD: pin, dao, nước hoa, sữa...)"
+                autocomplete="off"
+              />
+              <div id="regFilterBar" class="reg-filter-bar" role="group" aria-label="Lọc nhóm quy định hàng hóa">
+                <button type="button" class="reg-filter-btn active" data-cat="ALL">Tất cả</button>
+                <button type="button" class="reg-filter-btn" data-cat="BANNED">Cấm bay</button>
+                <button type="button" class="reg-filter-btn" data-cat="CARRY_ON">Chỉ xách tay</button>
+                <button type="button" class="reg-filter-btn" data-cat="CHECKED">Chỉ ký gửi</button>
+                <button type="button" class="reg-filter-btn" data-cat="RESTRICTED">Có điều kiện</button>
+              </div>
+              <div id="regCardList" class="reg-card-list"></div>
+              <p class="reg-footer-note">
+                Tham khảo theo quy định chung của Cục Hàng không Việt Nam (CAAV). Quyết định cuối cùng thuộc về an ninh sân bay và hãng vận chuyển.
+              </p>
+            </div>
           </div>
         </div>
 
@@ -2128,6 +2347,195 @@
 
       closeLegendExamplesBtn.addEventListener("click", () => renderLegendExamples(null));
 
+      // ---------------------------------------------------------------------
+      // Bảng tra cứu quy định hàng hóa phổ biến (CAAV) — tìm không dấu & lọc
+      // ---------------------------------------------------------------------
+      const toggleRegTableBtn = $("toggleRegTableBtn");
+      const regTableBody = $("regTableBody");
+      const regSearchInput = $("regSearchInput");
+      const regFilterBar = $("regFilterBar");
+      const regCardList = $("regCardList");
+      let activeRegCategory = "ALL";
+
+      const CAAV_ITEMS = [
+        {
+          name: "Vũ khí, vật liệu nổ, chất dễ cháy",
+          level: "RED",
+          badge: "Cấm tuyệt đối",
+          categories: ["BANNED"],
+          note: "Pháo, xăng dầu, bật lửa khò, bình gas mini, cồn nồng độ cao bị cấm tuyệt đối cả xách tay lẫn ký gửi.",
+          keywords: "vu khi phao xang dau bat lua kho binh gas mini chat no sung dan con"
+        },
+        {
+          name: "Hóa chất ăn mòn, chất độc, sơn, axit",
+          level: "RED",
+          badge: "Cấm tuyệt đối",
+          categories: ["BANNED"],
+          note: "Chất ăn mòn, chất độc hại, sơn dễ cháy, axit và chất tẩy công nghiệp bị cấm vận chuyển bằng đường hàng không.",
+          keywords: "hoa chat an mon chat doc son axit thuoc tru sau tay rua"
+        },
+        {
+          name: "Pin sạc dự phòng / Pin Lithium (< 100Wh)",
+          level: "YELLOW",
+          badge: "Chỉ xách tay",
+          categories: ["CARRY_ON", "RESTRICTED"],
+          note: "Cấm để trong hành lý ký gửi. Dưới 100Wh được xách tay; mức 100–160Wh cần hãng bay chấp thuận trước.",
+          keywords: "pin sac du phong lithium powerbank 100wh 160wh cuc sac"
+        },
+        {
+          name: "Laptop, máy tính bảng, điện thoại",
+          level: "GREEN",
+          badge: "Khuyến nghị xách tay",
+          categories: ["CARRY_ON"],
+          note: "Nên mang theo hành lý xách tay (lấy ra khay riêng khi soi chiếu); nếu ký gửi phải tắt nguồn hoàn toàn.",
+          keywords: "laptop may tinh bang ipad dien thoai may anh do dien tu"
+        },
+        {
+          name: "Chất lỏng, mỹ phẩm, nước hoa",
+          level: "YELLOW",
+          badge: "Có điều kiện",
+          categories: ["CARRY_ON", "CHECKED", "RESTRICTED"],
+          note: "Chặng Nội địa: mang theo quy định hãng và đóng gói kín tránh rò rỉ (chai lớn nên ký gửi).",
+          intlNote: "Lưu ý Quốc tế: Xách tay tối đa 100ml/chai, tổng ≤ 1L đựng trong túi zip trong suốt; chai lớn > 100ml bắt buộc ký gửi.",
+          keywords: "chat long my pham nuoc hoa sua rua mat sua tam dau goi kem chong nang gel nuoc uong sua em be"
+        },
+        {
+          name: "Vật sắc nhọn (kéo > 6cm, dao gọt trái cây, dao rọc giấy, dao cạo lưỡi rời)",
+          level: "YELLOW",
+          badge: "Cấm xách tay • Chỉ ký gửi",
+          categories: ["CHECKED", "RESTRICTED"],
+          note: "Không được mang lên khoang hành khách; cần bọc kỹ an toàn trước khi để vào hành lý ký gửi.",
+          keywords: "vat sac nhon keo dao got trai cay dao roc giay dao cao luoi roi lam"
+        },
+        {
+          name: "Bình xịt khí nén (keo xịt tóc, xịt khoáng, chống muỗi)",
+          level: "YELLOW",
+          badge: "Có điều kiện",
+          categories: ["CHECKED", "RESTRICTED"],
+          note: "Thường giới hạn ≤ 500ml/bình, tổng ≤ 2L, bắt buộc có nắp/van bảo vệ chống kích hoạt ngoài ý muốn.",
+          keywords: "binh xit khi nen keo xit toc xit khoang chong muoi xit khu mui"
+        },
+        {
+          name: "Thực phẩm nặng mùi (nước mắm, sầu riêng, mắm tôm...)",
+          level: "YELLOW",
+          badge: "Cấm xách tay • Chỉ ký gửi",
+          categories: ["CHECKED", "RESTRICTED"],
+          note: "Phải đóng gói kín nhiều lớp chống tràn và thoát mùi; việc chấp nhận vận chuyển tùy quy định từng hãng.",
+          keywords: "thuc pham nang mui nuoc mam sau rieng mam tom hai san tuoi song do kho"
+        },
+        {
+          name: "Thuốc men cá nhân, đồ ăn nhẹ khô",
+          level: "GREEN",
+          badge: "Được xách tay",
+          categories: ["CARRY_ON"],
+          note: "Được mang xách tay; nên giữ nguyên bao bì hoặc vỉ thuốc để nhân viên dễ kiểm tra.",
+          intlNote: "Lưu ý Quốc tế: Nên mang kèm đơn bác sĩ với thuốc kê đơn và kiểm tra quy định kiểm dịch thực phẩm nước đến.",
+          keywords: "thuoc men ca nhan thuoc ke don banh keo do an nhe kho sua bot"
+        }
+      ];
+
+      function normalizeViSearch(str) {
+        return String(str || "")
+          .replace(/đ/g, "d")
+          .replace(/Đ/g, "d")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .trim();
+      }
+
+      function renderRegItemsList() {
+        const query = normalizeViSearch(regSearchInput.value);
+        const isIntl = selectedFlightType === "INTERNATIONAL";
+
+        const matched = CAAV_ITEMS.filter((item) => {
+          const catOk =
+            activeRegCategory === "ALL" || item.categories.includes(activeRegCategory);
+          if (!catOk) return false;
+          if (!query) return true;
+          const haystack = normalizeViSearch(
+            `${item.name} ${item.badge} ${item.note} ${item.intlNote || ""} ${item.keywords}`
+          );
+          return haystack.includes(query);
+        });
+
+        regCardList.replaceChildren();
+
+        if (matched.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "reg-empty-hint";
+          empty.textContent = "Không thấy món bạn cần — thử chụp ảnh ở khung trên để kiểm tra";
+          regCardList.appendChild(empty);
+          return;
+        }
+
+        matched.forEach((item) => {
+          const card = document.createElement("div");
+          const hasIntlHighlight = isIntl && Boolean(item.intlNote);
+          card.className = "reg-item-card" + (hasIntlHighlight ? " intl-highlight" : "");
+
+          const top = document.createElement("div");
+          top.className = "reg-item-top";
+
+          const nameEl = document.createElement("div");
+          nameEl.className = "reg-item-name";
+          nameEl.textContent = item.name;
+
+          const badgeEl = document.createElement("span");
+          badgeEl.className = `reg-badge reg-badge-${item.level}`;
+          badgeEl.textContent = item.badge;
+
+          top.appendChild(nameEl);
+          top.appendChild(badgeEl);
+          card.appendChild(top);
+
+          const noteEl = document.createElement("p");
+          noteEl.className = "reg-item-note";
+          noteEl.textContent = item.note;
+          card.appendChild(noteEl);
+
+          if (item.intlNote) {
+            if (isIntl) {
+              const intlBox = document.createElement("div");
+              intlBox.className = "reg-intl-tag";
+              intlBox.textContent = item.intlNote;
+              card.appendChild(intlBox);
+            } else {
+              const intlSub = document.createElement("p");
+              intlSub.className = "reg-item-note";
+              intlSub.style.marginTop = "4px";
+              intlSub.style.fontSize = "12px";
+              intlSub.textContent = item.intlNote;
+              card.appendChild(intlSub);
+            }
+          }
+
+          regCardList.appendChild(card);
+        });
+      }
+
+      toggleRegTableBtn.addEventListener("click", () => {
+        const isExpanded = toggleRegTableBtn.getAttribute("aria-expanded") === "true";
+        const nextExpanded = !isExpanded;
+        toggleRegTableBtn.setAttribute("aria-expanded", String(nextExpanded));
+        regTableBody.classList.toggle("hidden", !nextExpanded);
+        if (nextExpanded) {
+          renderRegItemsList();
+        }
+      });
+
+      regSearchInput.addEventListener("input", renderRegItemsList);
+
+      regFilterBar.querySelectorAll(".reg-filter-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeRegCategory = btn.dataset.cat || "ALL";
+          regFilterBar.querySelectorAll(".reg-filter-btn").forEach((b) => {
+            b.classList.toggle("active", b === btn);
+          });
+          renderRegItemsList();
+        });
+      });
+
       function loadScanPrefs() {
         try {
           const raw = localStorage.getItem(SCAN_PREFS_KEY);
@@ -2206,9 +2614,12 @@
             : "";
         airlineSummaryText.textContent = `${rule.carry_on_summary}${intlHint}`;
 
-        // Tự động cập nhật hộp Quick Check nếu đang mở
+        // Tự động cập nhật hộp Quick Check & Bảng quy định hàng hóa nếu đang mở
         if (activeQuickKey) {
           renderQuickCheck(activeQuickKey);
+        }
+        if (toggleRegTableBtn.getAttribute("aria-expanded") === "true") {
+          renderRegItemsList();
         }
       }
 
