@@ -36,6 +36,7 @@ load_dotenv(BASE_DIR / ".env")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
 SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
 AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
+AI_CHAT_API_KEY = os.getenv("AI_CHAT_API_KEY", "").strip()
 FLIGHT_API_KEY = os.getenv("FLIGHT_API_KEY", "").strip()
 
 _raw_admin_pin = os.getenv("ADMIN_PIN", "").strip()
@@ -124,6 +125,18 @@ class FlightScheduleUpdateRequest(BaseModel):
 
 class FlightScheduleUpdateResponse(FlightResponse):
     updated_bags_count: int = 0
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., max_length=500)
+    airline: Optional[str] = "OTHER"
+    flight_type: Optional[str] = "DOMESTIC"
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    mode: Literal["ai", "rule"]
+    matched_topics: list[str] = Field(default_factory=list)
 
 
 class BagCreateRequest(BaseModel):
@@ -1380,6 +1393,197 @@ def update_flight_schedule(
         )
 
     return FlightScheduleUpdateResponse(**updated, updated_bags_count=updated_bags_count)
+
+
+# ---------------------------------------------------------------------------
+# Chatbot AI Hybrid Adapter (AI_CHAT_API_KEY -> Fallback Multi-keyword Regex)
+# ---------------------------------------------------------------------------
+CHAT_FINAL_DISCLAIMER = (
+    "Lưu ý: Thông tin mang tính tham khảo theo hạng Phổ thông; quyết định cuối cùng thuộc về an ninh sân bay và hãng vận chuyển."
+)
+
+
+def _strip_non_sharp_vietnamese_idioms(raw_message: str) -> str:
+    """Loại trừ các từ/cụm tiếng Việt dễ nhầm thành 'dao'/'keo' (VD: đi dạo chơi, đào, kẹo, keo xịt)."""
+    raw_lower = raw_message.lower()
+    # Loại các từ có dấu rõ ràng không phải dao/kéo
+    cleaned_accented = re.sub(
+        r"\b(đào|dạo|đạo|đảo|đáo|dào|dáo|kẹo|kèm|kém)\b", " ", raw_lower
+    )
+    norm = _normalize_text(cleaned_accented)
+    # Loại các cụm không dấu dễ trùng 'dao' / 'keo'
+    norm = re.sub(
+        r"\b(di dao|dao choi|dao pho|dao bo|dao bien|dao mat|tra dao|hoa dao|qua dao|banh dao|chu dao|chi dao|lanh dao|huong dao|keo xit|banh keo|keo ngot|keo mut|keo deo|keo cao su|keo dan|keo sua)\b",
+        " ",
+        norm,
+    )
+    return re.sub(r"\s+", " ", norm).strip()
+
+
+def _call_ai_chat_llm(message: str, airline_code: str, flight_type: str) -> Optional[str]:
+    """Gọi LLM (timeout=5s) khi có AI_CHAT_API_KEY; lỗi/timeout trả None để fallback Rule Engine."""
+    if not AI_CHAT_API_KEY:
+        return None
+
+    rule = AIRLINE_RULES.get(airline_code, AIRLINE_RULES["OTHER"])
+    route_label = "Quốc tế" if flight_type == "INTERNATIONAL" else "Nội địa"
+    system_context = (
+        "Bạn là Trợ lý AI AeroCheck tại Cảng Hàng không Quốc tế Long Thành (LTH). "
+        "Trả lời ngắn gọn, lịch sự bằng tiếng Việt dễ hiểu cho hành khách. "
+        f"Hãng bay hiện chọn: {rule['name']} ({rule['summary']}). "
+        f"Chặng bay: {route_label}. "
+        "Luôn tuân thủ quy định CAAV (pin dự phòng chỉ xách tay <=100Wh, cấm ký gửi; "
+        "chặng Quốc tế chất lỏng xách tay <=100ml/chai, tổng <=1L trong túi zip trong suốt; "
+        "vật sắc nhọn không mang lên khoang khách). "
+        "Kết thúc bằng 1 câu ngắn nhắc quyết định cuối cùng thuộc về an ninh sân bay."
+    )
+    payload = {
+        "contents": [
+            {"parts": [{"text": f"{system_context}\n\nCâu hỏi của hành khách: {message}"}]}
+        ],
+        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 350},
+    }
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"gemini-2.0-flash:generateContent?key={AI_CHAT_API_KEY}"
+    )
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        text = str(body["candidates"][0]["content"]["parts"][0]["text"]).strip()
+        return text or None
+    except Exception as exc:
+        logger.warning("AI Chat API lỗi/timeout (%s). Fallback sang Multi-keyword Rule Engine.", exc)
+        return None
+
+
+def _run_chat_rule_engine(
+    message: str, airline_code: str, flight_type: str
+) -> tuple[str, list[str]]:
+    """Multi-keyword Regex Rule Engine (0 token): bắt nhiều ý trong cùng 1 câu hỏi."""
+    norm = re.sub(r"\s+", " ", _normalize_text(message)).strip()
+    sharp_norm = _strip_non_sharp_vietnamese_idioms(message)
+    rule = AIRLINE_RULES.get(airline_code, AIRLINE_RULES["OTHER"])
+    is_intl = flight_type == "INTERNATIONAL"
+    route_label = "Quốc tế" if is_intl else "Nội địa"
+
+    matched_topics: list[str] = []
+    answers: list[str] = []
+
+    # 1. Pin / Sạc dự phòng
+    if re.search(
+        r"\b(pin du phong|sac du phong|cuc sac|powerbank|pin lithium|pin sac|pin)\b", norm
+    ):
+        matched_topics.append("battery")
+        battery_text = (
+            "• Pin / Sạc dự phòng: Bắt buộc mang theo hành lý xách tay, tuyệt đối KHÔNG để trong hành lý ký gửi. "
+            "Pin dung lượng ≤ 100Wh (khoảng 27.000mAh) được mang bình thường; mức 100Wh–160Wh cần hãng bay chấp thuận trước."
+        )
+        answers.append(battery_text)
+
+    # 2. Chất lỏng / Mỹ phẩm / Nước hoa
+    if re.search(
+        r"\b(chat long|nuoc hoa|my pham|sua tam|dau goi|kem duong|kem chong nang|nuoc mam|ruou|sua rua mat|nuoc tay trang|toner|serum)\b",
+        norm,
+    ):
+        matched_topics.append("liquid")
+        if is_intl:
+            liquid_text = (
+                "• Chất lỏng / Mỹ phẩm (Chặng Quốc tế): Hành lý xách tay giới hạn tối đa 100ml/chai, "
+                "tổng dung tích ≤ 1L đựng gọn trong túi zip trong suốt; chai trên 100ml bắt buộc gửi hành lý ký gửi."
+            )
+        else:
+            liquid_text = (
+                "• Chất lỏng / Mỹ phẩm (Chặng Nội địa): Không áp dụng giới hạn 100ml với mỹ phẩm/chất lỏng thông thường, "
+                "cần đóng gói kín chống rò rỉ (nước mắm/đồ nặng mùi hoặc chai lớn nên ký gửi theo quy định hãng)."
+            )
+        answers.append(liquid_text)
+
+    # 3. Vật sắc nhọn (đã loại trừ cụm như 'đi dạo chơi', 'đào', 'kẹo')
+    if re.search(
+        r"\b(keo|dao|dao cao|cat mong tay|do kim loai|dao roc giay|luoi lam)\b", sharp_norm
+    ):
+        matched_topics.append("sharp")
+        answers.append(
+            "• Vật sắc nhọn (kéo, dao, dao cạo lưỡi rời): Không được mang kéo lưỡi > 6cm, dao hoặc lưỡi lam rời lên khoang hành khách. "
+            "Vui lòng bọc kỹ an toàn và để trong hành lý ký gửi."
+        )
+
+    # 4. Thiết bị điện tử
+    if re.search(r"\b(laptop|may tinh|dien thoai|may anh|tablet|ipad)\b", norm):
+        matched_topics.append("electronics")
+        answers.append(
+            "• Thiết bị điện tử (laptop, điện thoại, máy ảnh, tablet): Khuyến nghị mang theo hành lý xách tay "
+            "và lấy ra đặt khay riêng khi qua cửa soi chiếu; nếu ký gửi phải tắt nguồn hoàn toàn."
+        )
+
+    # 5. Nhóm khác (thực phẩm/sầu riêng, thuốc men, bình xịt, bật lửa)
+    other_notes: list[str] = []
+    if re.search(r"\b(thuc pham|sau rieng|mam tom|hai san)\b", norm):
+        other_notes.append(
+            "Thực phẩm nặng mùi (sầu riêng, mắm...) cấm mang xách tay; cần đóng gói kín nhiều lớp để ký gửi (tùy hãng chấp nhận)."
+        )
+    if re.search(r"\b(thuoc men|thuoc|don thuoc)\b", norm):
+        if is_intl:
+            other_notes.append(
+                "Thuốc men cá nhân được mang xách tay; chặng Quốc tế nên mang kèm đơn bác sĩ với thuốc kê đơn."
+            )
+        else:
+            other_notes.append(
+                "Thuốc men cá nhân được mang xách tay; nên giữ nguyên bao bì/vỉ thuốc để tiện kiểm tra."
+            )
+    if re.search(r"\b(binh xit|xit khoang|keo xit toc|chong muoi)\b", norm):
+        other_notes.append(
+            "Bình xịt khí nén thường giới hạn ≤ 500ml/bình, tổng ≤ 2L và phải có nắp/van bảo vệ (nên để ký gửi)."
+        )
+    if re.search(r"\b(bat lua|hop quet)\b", norm):
+        other_notes.append(
+            "Bật lửa khò bị cấm tuyệt đối cả xách tay lẫn ký gửi; bật lửa thường tuân theo kiểm tra an ninh tại sân bay."
+        )
+    if other_notes:
+        matched_topics.append("other")
+        answers.append("• Lưu ý vật phẩm khác: " + " ".join(other_notes))
+
+    if not answers:
+        fallback_reply = (
+            "Hiện tôi chưa nhận diện rõ món đồ trong câu hỏi của bạn. "
+            "Bạn hãy chuyển sang tab 'Quét đồ' để chụp ảnh vật phẩm thực tế, hoặc chạm nhanh 1 trong 3 câu hỏi mẫu bên dưới nhé!\n"
+            f"{CHAT_FINAL_DISCLAIMER}"
+        )
+        return fallback_reply, []
+
+    header = f"Theo chặng {route_label} — {rule['name']} ({rule['summary']}):"
+    reply = "\n".join([header, *answers, CHAT_FINAL_DISCLAIMER])
+    return reply, matched_topics
+
+
+@app.post("/api/chat", response_model=ChatResponse)
+def chat_assistant(payload: ChatRequest) -> ChatResponse:
+    """Trợ lý AI AeroCheck (Hybrid Adapter: AI_CHAT_API_KEY -> fallback Multi-keyword Rule Engine)."""
+    clean_message = (payload.message or "").strip()
+    if not clean_message:
+        raise HTTPException(status_code=400, detail="Vui lòng nhập câu hỏi trước khi gửi.")
+    if len(clean_message) > 500:
+        raise HTTPException(status_code=400, detail="Câu hỏi vượt quá giới hạn 500 ký tự.")
+
+    airline_code = _normalize_airline(payload.airline)
+    norm_flight_type = _normalize_flight_type(payload.flight_type)
+
+    ai_reply = _call_ai_chat_llm(clean_message, airline_code, norm_flight_type)
+    if ai_reply:
+        _, topics = _run_chat_rule_engine(clean_message, airline_code, norm_flight_type)
+        return ChatResponse(reply=ai_reply, mode="ai", matched_topics=topics)
+
+    rule_reply, matched_topics = _run_chat_rule_engine(
+        clean_message, airline_code, norm_flight_type
+    )
+    return ChatResponse(reply=rule_reply, mode="rule", matched_topics=matched_topics)
 
 
 # ---------------------------------------------------------------------------
