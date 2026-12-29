@@ -35,9 +35,18 @@ load_dotenv(BASE_DIR / ".env")
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
 SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
-AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
+AI_API_KEY = (os.getenv("AI_API_KEY") or os.getenv("GEMINI_API_KEY") or "").strip()
+AI_VISION_MODEL = (os.getenv("AI_VISION_MODEL") or "gemini-2.5-flash").strip()
 AI_CHAT_API_KEY = os.getenv("AI_CHAT_API_KEY", "").strip()
 FLIGHT_API_KEY = os.getenv("FLIGHT_API_KEY", "").strip()
+
+logger.info(
+    "Trạng thái khóa môi trường | AI_API_KEY=%s | AI_CHAT_API_KEY=%s | FLIGHT_API_KEY=%s | AI_VISION_MODEL=%s",
+    "SET" if AI_API_KEY else "MISSING",
+    "SET" if AI_CHAT_API_KEY else "MISSING",
+    "SET" if FLIGHT_API_KEY else "MISSING",
+    AI_VISION_MODEL,
+)
 
 _raw_admin_pin = os.getenv("ADMIN_PIN", "").strip()
 if not _raw_admin_pin:
@@ -1133,8 +1142,55 @@ def _mock_scan_by_filename(filename: str) -> ScanItemResponse:
     )
 
 
+def _parse_ai_vision_json(raw_text: str, default_reason: str = "") -> ScanItemResponse:
+    """Parse an toàn JSON từ AI Vision kể cả khi bọc trong markdown ```json ... ``` hoặc dùng key alias."""
+    cleaned = (raw_text or "").strip()
+    if not cleaned:
+        raise ValueError("Phản hồi AI rỗng")
+
+    # Gỡ khung markdown ```json ... ``` hoặc ``` ... ```
+    fence_match = re.search(r"```(?:json)?\s*([\s\S]*?)```", cleaned, flags=re.IGNORECASE)
+    if fence_match:
+        cleaned = fence_match.group(1).strip()
+
+    # Nếu vẫn có chữ dẫn trước/sau JSON, trích khối { ... } đầu tiên
+    if not cleaned.startswith("{"):
+        brace_match = re.search(r"\{[\s\S]*\}", cleaned)
+        if brace_match:
+            cleaned = brace_match.group(0).strip()
+
+    parsed = json.loads(cleaned)
+    if not isinstance(parsed, dict):
+        raise ValueError("JSON trả về không phải object")
+
+    raw_level = str(
+        parsed.get("level")
+        or parsed.get("status")
+        or parsed.get("risk_level")
+        or "YELLOW"
+    ).strip().upper()
+    if raw_level not in ("GREEN", "YELLOW", "RED"):
+        logger.warning("[scan-item] Level không hợp lệ '%s', fallback YELLOW.", raw_level)
+        raw_level = "YELLOW"
+
+    item_name = str(
+        parsed.get("item_name")
+        or parsed.get("item")
+        or parsed.get("name")
+        or "Vật phẩm chưa xác định"
+    ).strip()
+    reason = str(
+        parsed.get("reason")
+        or parsed.get("explanation")
+        or parsed.get("message")
+        or default_reason
+        or "Vui lòng đối chiếu với quy định an ninh hàng không tại sân bay."
+    ).strip()
+    return ScanItemResponse(level=raw_level, item_name=item_name, reason=reason)
+
+
 def _call_ai_vision_scan(image_bytes: bytes, content_type: str) -> ScanItemResponse:
-    """Gọi Gemini API (nếu có AI_API_KEY). Mọi lỗi hoặc ảnh mờ đều trả về YELLOW an toàn."""
+    """Gọi Gemini Vision API (khi có AI_API_KEY). Log rõ nguyên nhân lỗi (không in key), fallback YELLOW an toàn."""
     fallback = ScanItemResponse(
         level="YELLOW",
         item_name="Vật phẩm cần kiểm tra thủ công",
@@ -1142,19 +1198,22 @@ def _call_ai_vision_scan(image_bytes: bytes, content_type: str) -> ScanItemRespo
     )
 
     if not image_bytes:
+        logger.warning("[scan-item] EMPTY_IMAGE -> fallback YELLOW.")
         return fallback
 
     mime_type = content_type if content_type and content_type.startswith("image/") else "image/jpeg"
     b64_image = base64.b64encode(image_bytes).decode("ascii")
 
     prompt = (
-        "Bạn là chuyên viên an ninh hàng không sân bay quốc tế Long Thành. "
-        "Hãy phân tích ảnh đồ dùng hành khách và trả về DUY NHẤT JSON hợp lệ với 3 trường: "
-        '{"level": "GREEN"|"YELLOW"|"RED", "item_name": "<tên đồ dùng tiếng Việt ngắn gọn>", '
-        '"reason": "<lý do tiếng Việt ngắn gọn, tự nhiên>"}. '
-        "Quy tắc bắt buộc: GREEN = được phép mang; YELLOW = có điều kiện/cần kiểm tra tay (VD pin dự phòng, chất lỏng, ảnh mờ không chắc chắn); "
-        "RED = vật phẩm cấm (dao, xăng, chất cháy nổ, vũ khí). "
-        "Nếu ảnh mờ hoặc không chắc chắn, BẮT BUỘC trả level = YELLOW, tuyệt đối không đoán bừa."
+        "Bạn là chuyên viên an ninh hàng không Cảng Hàng không Quốc tế Long Thành (Việt Nam). "
+        "Hãy nhận diện vật phẩm chính trong ảnh và phân loại chính xác vào 1 trong 3 mức:\n"
+        "- GREEN: Vật phẩm thông thường được phép mang (VD: quần áo, giày dép, sách vở, củ sạc/cáp không có pin, đồ ăn khô, bình rỗng, laptop/điện thoại).\n"
+        "- YELLOW: Vật phẩm có điều kiện hoặc cần kiểm tra tay (VD: pin sạc dự phòng/pin lithium, chất lỏng/mỹ phẩm/nước hoa, bình xịt, hoặc ảnh quá mờ không thể nhận ra vật gì).\n"
+        "- RED: Vật phẩm cấm mang lên khoang hành khách/máy bay (VD: dao, kéo mũi nhọn, dao rọc giấy, bật lửa khò, xăng dầu, bình gas mini, hóa chất độc/cháy nổ, vũ khí).\n"
+        'Trả về DUY NHẤT 1 JSON object hợp lệ (không thêm chữ giải thích ngoài JSON): '
+        '{"level": "GREEN"|"YELLOW"|"RED", "item_name": "<tên món đồ tiếng Việt ngắn gọn>", '
+        '"reason": "<lý do tiếng Việt ngắn gọn, rõ ràng>"}. '
+        "Chỉ trả YELLOW vì lý do ảnh mờ khi thực sự không nhìn rõ vật thể; nếu nhận diện rõ đồ thông thường hãy trả GREEN, đồ cấm hãy trả RED."
     )
 
     payload = {
@@ -1169,31 +1228,65 @@ def _call_ai_vision_scan(image_bytes: bytes, content_type: str) -> ScanItemRespo
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1},
     }
 
-    url = (
-        "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"gemini-2.0-flash:generateContent?key={AI_API_KEY}"
-    )
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
+    # Thử model cấu hình trước, tự động fallback nếu model trả 404
+    candidate_models: list[str] = []
+    for m in (AI_VISION_MODEL, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"):
+        if m and m not in candidate_models:
+            candidate_models.append(m)
 
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-        text = body["candidates"][0]["content"]["parts"][0]["text"]
-        parsed = json.loads(text)
-        level = str(parsed.get("level", "YELLOW")).upper()
-        if level not in ("GREEN", "YELLOW", "RED"):
-            level = "YELLOW"
-        item_name = str(parsed.get("item_name") or "Vật phẩm chưa xác định").strip()
-        reason = str(parsed.get("reason") or fallback.reason).strip()
-        return ScanItemResponse(level=level, item_name=item_name, reason=reason)
-    except (urllib.error.URLError, KeyError, IndexError, ValueError, Exception) as exc:
-        logger.warning("AI scan thất bại (%s), trả về YELLOW an toàn.", exc)
-        return fallback
+    encoded_payload = json.dumps(payload).encode("utf-8")
+
+    for model_name in candidate_models:
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model_name}:generateContent?key={AI_API_KEY}"
+        )
+        req = urllib.request.Request(
+            url,
+            data=encoded_payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            text = body["candidates"][0]["content"]["parts"][0]["text"]
+            result = _parse_ai_vision_json(text, default_reason=fallback.reason)
+            logger.info("[scan-item] AI Vision SUCCESS | model=%s | level=%s", model_name, result.level)
+            return result
+        except urllib.error.HTTPError as exc:
+            err_preview = ""
+            try:
+                err_preview = exc.read().decode("utf-8", errors="ignore")[:220]
+            except Exception:
+                pass
+            logger.warning(
+                "[scan-item] HTTP_ERROR %s | model=%s | detail=%s",
+                exc.code,
+                model_name,
+                err_preview,
+            )
+            if exc.code == 404:
+                continue
+            break
+        except TimeoutError:
+            logger.warning("[scan-item] TIMEOUT (15s) | model=%s -> fallback YELLOW.", model_name)
+            break
+        except urllib.error.URLError as exc:
+            reason_str = str(getattr(exc, "reason", exc))
+            if "timed out" in reason_str.lower():
+                logger.warning("[scan-item] TIMEOUT | model=%s -> fallback YELLOW.", model_name)
+            else:
+                logger.warning("[scan-item] NETWORK_ERROR | model=%s | reason=%s", model_name, reason_str)
+            break
+        except (KeyError, IndexError, ValueError, json.JSONDecodeError) as exc:
+            logger.warning("[scan-item] JSON_PARSE_ERROR | model=%s | detail=%s", model_name, exc)
+            break
+        except Exception as exc:
+            logger.warning("[scan-item] UNEXPECTED_ERROR | model=%s | type=%s", model_name, type(exc).__name__)
+            break
+
+    return fallback
 
 
 # ---------------------------------------------------------------------------
@@ -1478,7 +1571,7 @@ def _run_chat_rule_engine(
 
     # 1. Pin / Sạc dự phòng
     if re.search(
-        r"\b(pin du phong|sac du phong|cuc sac|powerbank|pin lithium|pin sac|pin)\b", norm
+        r"\b(pin du phong|sac du phong|cuc sac|powerbank|pin lithium|pin sac|pin|cu sac)\b", norm
     ):
         matched_topics.append("battery")
         battery_text = (
@@ -1489,7 +1582,7 @@ def _run_chat_rule_engine(
 
     # 2. Chất lỏng / Mỹ phẩm / Nước hoa
     if re.search(
-        r"\b(chat long|nuoc hoa|my pham|sua tam|dau goi|kem duong|kem chong nang|nuoc mam|ruou|sua rua mat|nuoc tay trang|toner|serum)\b",
+        r"\b(chat long|nuoc hoa|my pham|sua tam|dau goi|kem duong|kem chong nang|kem danh rang|nuoc mam|ruou|bia|sua rua mat|sua tuoi|nuoc suoi|nuoc uong|nuoc tay trang|toner|serum|son moi|mat ong|tinh dau)\b",
         norm,
     ):
         matched_topics.append("liquid")
@@ -1507,7 +1600,8 @@ def _run_chat_rule_engine(
 
     # 3. Vật sắc nhọn (đã loại trừ cụm như 'đi dạo chơi', 'đào', 'kẹo')
     if re.search(
-        r"\b(keo|dao|dao cao|cat mong tay|do kim loai|dao roc giay|luoi lam)\b", sharp_norm
+        r"\b(keo|dao|dao cao|dao lam|cat mong tay|bam mong tay|do kim loai|dao roc giay|luoi lam|tua vit|tuoc no vit)\b",
+        sharp_norm,
     ):
         matched_topics.append("sharp")
         answers.append(
@@ -1516,7 +1610,9 @@ def _run_chat_rule_engine(
         )
 
     # 4. Thiết bị điện tử
-    if re.search(r"\b(laptop|may tinh|dien thoai|may anh|tablet|ipad)\b", norm):
+    if re.search(
+        r"\b(laptop|macbook|may tinh|dien thoai|iphone|may anh|tablet|ipad|flycam|drone)\b", norm
+    ):
         matched_topics.append("electronics")
         answers.append(
             "• Thiết bị điện tử (laptop, điện thoại, máy ảnh, tablet): Khuyến nghị mang theo hành lý xách tay "
@@ -1525,11 +1621,11 @@ def _run_chat_rule_engine(
 
     # 5. Nhóm khác (thực phẩm/sầu riêng, thuốc men, bình xịt, bật lửa)
     other_notes: list[str] = []
-    if re.search(r"\b(thuc pham|sau rieng|mam tom|hai san)\b", norm):
+    if re.search(r"\b(thuc pham|sau rieng|mam tom|hai san|do an|banh keo|trai cay)\b", norm):
         other_notes.append(
-            "Thực phẩm nặng mùi (sầu riêng, mắm...) cấm mang xách tay; cần đóng gói kín nhiều lớp để ký gửi (tùy hãng chấp nhận)."
+            "Thực phẩm khô/bánh kẹo mang xách tay bình thường; thực phẩm nặng mùi hoặc tươi sống (sầu riêng, mắm, hải sản...) cấm xách tay và cần đóng gói kín nhiều lớp để ký gửi (tùy hãng chấp nhận)."
         )
-    if re.search(r"\b(thuoc men|thuoc|don thuoc)\b", norm):
+    if re.search(r"\b(thuoc men|thuoc|don thuoc|thuoc tay|thuoc ke don)\b", norm):
         if is_intl:
             other_notes.append(
                 "Thuốc men cá nhân được mang xách tay; chặng Quốc tế nên mang kèm đơn bác sĩ với thuốc kê đơn."
@@ -1538,13 +1634,13 @@ def _run_chat_rule_engine(
             other_notes.append(
                 "Thuốc men cá nhân được mang xách tay; nên giữ nguyên bao bì/vỉ thuốc để tiện kiểm tra."
             )
-    if re.search(r"\b(binh xit|xit khoang|keo xit toc|chong muoi)\b", norm):
+    if re.search(r"\b(binh xit|xit khoang|keo xit toc|chong muoi|xit khu mui)\b", norm):
         other_notes.append(
             "Bình xịt khí nén thường giới hạn ≤ 500ml/bình, tổng ≤ 2L và phải có nắp/van bảo vệ (nên để ký gửi)."
         )
-    if re.search(r"\b(bat lua|hop quet)\b", norm):
+    if re.search(r"\b(bat lua|hop quet|binh gas)\b", norm):
         other_notes.append(
-            "Bật lửa khò bị cấm tuyệt đối cả xách tay lẫn ký gửi; bật lửa thường tuân theo kiểm tra an ninh tại sân bay."
+            "Bật lửa khò và bình gas mini bị cấm tuyệt đối cả xách tay lẫn ký gửi; bật lửa thường tuân theo kiểm tra an ninh tại sân bay."
         )
     if other_notes:
         matched_topics.append("other")
@@ -1601,6 +1697,10 @@ async def scan_item(
     norm_flight_type = _normalize_flight_type(flight_type)
 
     if not AI_API_KEY:
+        logger.warning(
+            "[scan-item] AI_API_KEY=MISSING -> dùng chế độ mock theo tên file '%s' (tên file camera chung như IMG_xxx.jpg sẽ rơi về YELLOW mặc định).",
+            file.filename or "",
+        )
         base_result = _mock_scan_by_filename(file.filename or "")
     else:
         base_result = _call_ai_vision_scan(image_bytes, file.content_type or "image/jpeg")
