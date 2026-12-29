@@ -203,6 +203,111 @@
       background-color: var(--yellow);
     }
 
+    /* Dải Hero Banner hàng không gọn nhẹ (Compact Slim Banner <= 80px mobile) */
+    .aviation-hero {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #0B3C6D 0%, #0F4F8F 100%);
+      color: #FFFFFF;
+      padding: 11px 16px;
+      min-height: 60px;
+      max-height: 78px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid rgba(11, 60, 109, 0.2);
+    }
+
+    .aviation-hero-art {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.22;
+    }
+
+    .aviation-hero-content {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .aviation-hero-code {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #DBEAFE;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .aviation-hero-pill {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.18);
+      color: #FFFFFF;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .aviation-hero-greeting {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: #FFFFFF;
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Nhãn LTH & đường phân cách Boarding Pass (an toàn 360px, không khuyết tràn mép) */
+    .bp-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .bp-airport-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background-color: var(--brand);
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bp-meta-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .bp-divider {
+      border-top: 1px dashed #CBD5E1;
+      margin: 12px 0 0;
+      padding-top: 10px;
+    }
+
     /* Nội dung chính */
     .app-main {
       flex: 1;
@@ -492,6 +597,30 @@
     .upload-box-primary {
       border: 1.5px dashed var(--border-strong);
       background-color: var(--bg-canvas);
+      padding: 26px 20px 20px;
+    }
+
+    /* 4 góc định vị kiểu Máy soi an ninh (pure CSS, pointer-events: none) */
+    .upload-box-primary::before {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      pointer-events: none;
+      background:
+        linear-gradient(to right, var(--brand) 2.5px, transparent 2.5px) 0 0 / 18px 18px no-repeat,
+        linear-gradient(to bottom, var(--brand) 2.5px, transparent 2.5px) 0 0 / 18px 18px no-repeat,
+        linear-gradient(to left, var(--brand) 2.5px, transparent 2.5px) 100% 0 / 18px 18px no-repeat,
+        linear-gradient(to bottom, var(--brand) 2.5px, transparent 2.5px) 100% 0 / 18px 18px no-repeat,
+        linear-gradient(to right, var(--brand) 2.5px, transparent 2.5px) 0 100% / 18px 18px no-repeat,
+        linear-gradient(to top, var(--brand) 2.5px, transparent 2.5px) 0 100% / 18px 18px no-repeat,
+        linear-gradient(to left, var(--brand) 2.5px, transparent 2.5px) 100% 100% / 18px 18px no-repeat,
+        linear-gradient(to top, var(--brand) 2.5px, transparent 2.5px) 100% 100% / 18px 18px no-repeat;
+      opacity: 0.52;
+      transition: opacity 160ms var(--ease);
+    }
+
+    .upload-box-primary:hover::before {
+      opacity: 0.9;
     }
 
     .upload-box-primary:hover {
@@ -663,13 +792,15 @@
       line-height: 1.55;
     }
 
-    /* Bộ chọn hãng bay & chặng bay — bề mặt mềm tối giản, không cạnh tranh viền */
+    /* Bộ chọn hãng bay & chặng bay — phong cách Boarding Pass gọn sạch */
     .airline-panel {
       margin-bottom: 16px;
-      padding: 14px;
+      padding: 14px 16px;
       border-radius: var(--radius-md);
-      background-color: var(--bg-canvas);
+      background-color: #FFFFFF;
       border: 1px solid var(--border);
+      border-top: 3px solid var(--brand);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px rgba(11, 60, 109, 0.05);
     }
 
     .airline-controls {
@@ -1364,19 +1495,20 @@
       font-weight: 600;
     }
 
-    /* Thẻ Thông tin chuyến bay (Tab 3 — Minimalist Editorial Card) */
+    /* Thẻ Thông tin chuyến bay (Tab 3 — Boarding Pass Style an toàn Mobile) */
     .flight-info-card {
       background-color: var(--bg-card);
       border: 1px solid var(--border);
+      border-top: 3px solid var(--brand);
       border-radius: var(--radius-lg);
-      padding: 20px;
-      box-shadow: var(--shadow-sm);
+      padding: 18px 20px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 10px 24px rgba(11, 60, 109, 0.07);
       margin-bottom: 16px;
       transition: box-shadow 180ms var(--ease);
     }
 
     .flight-info-card:hover {
-      box-shadow: var(--shadow-md);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06), 0 14px 28px rgba(11, 60, 109, 0.1);
     }
 
     .flight-info-head {
@@ -1384,7 +1516,7 @@
       align-items: flex-start;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 14px;
+      margin-bottom: 0;
     }
 
     .flight-info-code {
@@ -1407,6 +1539,9 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px dashed #CBD5E1;
     }
 
     .flight-stat-box {
@@ -1540,13 +1675,25 @@
         padding: 16px 24px;
       }
 
+      .aviation-hero {
+        order: 2;
+        padding: 12px 24px;
+        max-height: 76px;
+      }
+
+      .aviation-hero-content {
+        flex-direction: row;
+        align-items: center;
+        gap: 14px;
+      }
+
       .brand-title {
         font-size: 18px;
       }
 
-      /* Thanh 3 tab tối giản đặt ngay dưới Header, căn khớp 960px */
+      /* Thanh 3 tab tối giản đặt ngay dưới Hero Banner, căn khớp 960px */
       .bottom-nav {
-        order: 2;
+        order: 3;
         position: sticky;
         top: 67px;
         left: auto;
@@ -1576,7 +1723,7 @@
       }
 
       .app-main {
-        order: 3;
+        order: 4;
         padding: 28px 24px 48px;
       }
 
@@ -1642,6 +1789,23 @@
       </div>
     </header>
 
+    <!-- Dải Hero Banner hàng không gọn nhẹ (Compact Slim Banner) -->
+    <div class="aviation-hero" role="region" aria-label="Thông tin Cảng hàng không Quốc tế Long Thành">
+      <svg class="aviation-hero-art" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M-10 68 Q 210 14, 470 38 T 615 24" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-dasharray="5 6" />
+        <g transform="translate(520 18) rotate(-8)">
+          <path d="M2 10 L18 6 L10 0 L13 0 L24 6 L32 4 C34 4 35 5 35 6 C35 7 34 8 32 8 L24 9 L15 16 L12 16 L18 9 L2 12 Z" fill="#FFFFFF" />
+        </g>
+      </svg>
+      <div class="aviation-hero-content">
+        <div class="aviation-hero-code">
+          <span class="aviation-hero-pill">LTH</span>
+          <span>Long Thành International</span>
+        </div>
+        <p class="aviation-hero-greeting">Chào mừng quý khách — kiểm tra hành lý nhanh trước giờ bay</p>
+      </div>
+    </div>
+
     <!-- Nội dung 3 Tab -->
     <main class="app-main">
       <!-- ==================== TAB 1: QUÉT ĐỒ ==================== -->
@@ -1655,8 +1819,12 @@
           <div class="scan-layout-grid">
             <!-- Cột trái (Desktop): Hãng bay + Chặng bay + Khung chụp ảnh quét AI -->
             <div class="scan-col-primary">
-              <!-- Bộ chọn Hãng bay & Chặng bay (tối ưu cho điện thoại nhỏ) -->
+              <!-- Bộ chọn Hãng bay & Chặng bay (phong cách Boarding Pass an toàn mobile) -->
               <div class="airline-panel" role="region" aria-label="Chọn hãng bay và chặng bay">
+                <div class="bp-header-row">
+                  <span class="bp-airport-tag">LTH</span>
+                  <span class="bp-meta-label">Thẻ cấu hình chặng bay</span>
+                </div>
                 <div class="airline-controls">
                   <div>
                     <label for="airlineSelect" class="airline-field-label">Hãng bay</label>
@@ -1680,12 +1848,14 @@
                     </div>
                   </div>
                 </div>
-                <p id="airlineSummaryText" class="airline-summary-text">
-                  Áp dụng quy định an ninh hàng không chung của Cục Hàng không Việt Nam (CAAV).
-                </p>
-                <p class="airline-disclaimer">
-                  Tham khảo theo hạng Phổ thông — vui lòng đối chiếu lại trên vé và an ninh sân bay.
-                </p>
+                <div class="bp-divider">
+                  <p id="airlineSummaryText" class="airline-summary-text" style="margin-top:0;">
+                    Áp dụng quy định an ninh hàng không chung của Cục Hàng không Việt Nam (CAAV).
+                  </p>
+                  <p class="airline-disclaimer">
+                    Tham khảo theo hạng Phổ thông — vui lòng đối chiếu lại trên vé và an ninh sân bay.
+                  </p>
+                </div>
               </div>
 
               <!-- 2 input riêng: Camera sau và Thư viện ảnh -->
@@ -2006,11 +2176,14 @@
           <span>Đang tải trạng thái hành lý...</span>
         </div>
 
-        <!-- Thẻ Thông tin chuyến bay (Lịch bay trực quan) -->
+        <!-- Thẻ Thông tin chuyến bay (Boarding Pass Style) -->
         <div id="trackFlightInfoCard" class="flight-info-card hidden" role="region" aria-live="polite">
           <div class="flight-info-head">
             <div>
-              <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Thông tin chuyến bay · LTH</div>
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">
+                <span class="bp-airport-tag">LTH</span>
+                <span class="bp-meta-label">Thẻ chuyến bay</span>
+              </div>
               <div id="flightCardCode" class="flight-info-code">VN123</div>
               <div id="flightCardRoute" class="flight-info-route">Long Thành ↔ Hà Nội</div>
             </div>
