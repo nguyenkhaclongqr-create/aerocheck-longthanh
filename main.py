@@ -416,6 +416,12 @@ SUPABASE_DETAIL_COLUMNS = (
 
 def _raise_supabase_503(action: str, exc: Exception) -> None:
     logger.error("Lỗi Supabase khi %s: %s", action, exc)
+    err_text = str(exc).lower()
+    if "42501" in err_text or "permission denied" in err_text:
+        raise HTTPException(
+            status_code=503,
+            detail="Lỗi quyền truy cập cơ sở dữ liệu Supabase (mã 42501: bảng bags chưa được cấp quyền cho service_role). Vui lòng cấp quyền trên Supabase SQL Editor.",
+        )
     raise HTTPException(
         status_code=503,
         detail="Hệ thống cơ sở dữ liệu tạm thời gián đoạn hoặc quá thời gian chờ, vui lòng thử lại sau.",

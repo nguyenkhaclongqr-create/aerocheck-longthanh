@@ -383,6 +383,25 @@
       accent-color: #16A34A;
     }
 
+    .sync-bags-label.is-disabled {
+      background-color: var(--yellow-bg);
+      border-color: var(--yellow-border);
+      color: #92400E;
+      cursor: not-allowed;
+      opacity: 0.9;
+    }
+
+    .board-db-warning {
+      margin-bottom: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background-color: var(--yellow-bg);
+      border: 1px solid var(--yellow-border);
+      color: #92400E;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
     /* Màn hình khóa đăng nhập PIN Admin */
     .pin-overlay {
       position: fixed;
@@ -1431,6 +1450,10 @@
         <button type="button" id="refreshFlightsBtn" class="btn btn-secondary btn-xs">Tải lại lịch bay</button>
       </div>
 
+      <div id="flightBoardDbWarning" class="board-db-warning hidden" role="status">
+        API hành lý chưa tải được hoặc đang lỗi DB — tạm khóa hộp tích tự động chuyển hành lý ra Băng chuyền (CAROUSEL) để tránh lệch trạng thái.
+      </div>
+
       <div class="table-wrap">
         <table>
           <thead>
@@ -1702,6 +1725,8 @@
 
       // State Dashboard
       let allBags = [];
+      let bagsDbReady = false;
+      let bagsDbError = "";
       let activeFilter = "ALL";
       let selectedBagDetail = null;
       let isFetchingList = false;
@@ -2123,6 +2148,8 @@
         stopAutoRefresh();
         if (isScannerOpen) closeQrScanner();
         allBags = [];
+        bagsDbReady = false;
+        bagsDbError = "";
         selectedBagDetail = null;
         $("assistedPanel").classList.add("hidden");
         $("adminTopbar").classList.add("hidden");
@@ -2179,6 +2206,9 @@
           }
           const data = await response.json();
           allBags = Array.isArray(data) ? data : [];
+          const wasReady = bagsDbReady;
+          bagsDbReady = true;
+          bagsDbError = "";
 
           // Đồng bộ nhẹ trạng thái & cảnh báo cho khung chi tiết đang mở mà KHÔNG đóng hay xóa input
           if (selectedBagDetail) {
@@ -2200,17 +2230,37 @@
           renderFlightSuggestions(allBags);
           renderKpis(allBags);
           renderTable();
+          if (!wasReady) {
+            renderFlightsBoard();
+          }
           $("lastSyncText").textContent = `Cập nhật lúc ${formatTimeNow()}`;
 
           if (manual) {
             showToast("Đã làm mới dữ liệu hành lý.", "success");
           }
         } catch (err) {
-          if (!err.isAuthError && (manual || allBags.length === 0)) {
-            showToast(
-              err.message || "Không kết nối được máy chủ để tải danh sách hành lý.",
-              "error"
-            );
+          if (!err.isAuthError) {
+            bagsDbReady = false;
+            bagsDbError = err.message || "Không kết nối được máy chủ để tải danh sách hành lý.";
+            $("lastSyncText").textContent = "Lỗi kết nối DB";
+            if (allBags.length === 0) {
+              const tbody = $("bagsTableBody");
+              tbody.replaceChildren();
+              const tr = document.createElement("tr");
+              const td = document.createElement("td");
+              td.colSpan = 5;
+              td.style.textAlign = "center";
+              td.style.color = "#B91C1C";
+              td.style.fontWeight = "700";
+              td.style.padding = "24px";
+              td.textContent = `Không thể tải danh sách hành lý: ${bagsDbError}`;
+              tr.appendChild(td);
+              tbody.appendChild(tr);
+            }
+            renderFlightsBoard();
+            if (manual || allBags.length === 0) {
+              showToast(bagsDbError, "error");
+            }
           }
         } finally {
           isFetchingList = false;
@@ -2867,6 +2917,10 @@
 
       function renderFlightsBoard() {
         const tbody = $("flightsBoardBody");
+        const dbWarn = $("flightBoardDbWarning");
+        if (dbWarn) {
+          dbWarn.classList.toggle("hidden", bagsDbReady);
+        }
         tbody.replaceChildren();
 
         if (!Array.isArray(allFlights) || allFlights.length === 0) {
@@ -2927,12 +2981,18 @@
           tdStatus.appendChild(statusSelect);
 
           const syncLabel = document.createElement("label");
-          syncLabel.className = "sync-bags-label" + (flight.status === "LANDED" ? "" : " hidden");
+          syncLabel.className =
+            "sync-bags-label" +
+            (flight.status === "LANDED" ? "" : " hidden") +
+            (bagsDbReady ? "" : " is-disabled");
           const syncCheckbox = document.createElement("input");
           syncCheckbox.type = "checkbox";
-          syncCheckbox.checked = true;
+          syncCheckbox.checked = bagsDbReady;
+          syncCheckbox.disabled = !bagsDbReady;
           const syncText = document.createElement("span");
-          syncText.textContent = "Tự động chuyển hành lý chuyến này ra Băng chuyền (CAROUSEL)";
+          syncText.textContent = bagsDbReady
+            ? "Tự động chuyển hành lý chuyến này ra Băng chuyền (CAROUSEL)"
+            : "Tạm khóa đồng bộ CAROUSEL (DB hành lý chưa kết nối)";
           syncLabel.appendChild(syncCheckbox);
           syncLabel.appendChild(syncText);
           tdStatus.appendChild(syncLabel);
@@ -2940,7 +3000,10 @@
           statusSelect.addEventListener("change", () => {
             const isLanded = statusSelect.value === "LANDED";
             syncLabel.classList.toggle("hidden", !isLanded);
-            if (isLanded) syncCheckbox.checked = true;
+            if (isLanded) {
+              syncCheckbox.disabled = !bagsDbReady;
+              syncCheckbox.checked = bagsDbReady;
+            }
           });
 
           // Cột 4: Gate
@@ -2974,7 +3037,7 @@
             const newStatus = statusSelect.value;
             const newGate = gateInput.value.trim().toUpperCase();
             const newBelt = beltInput.value.trim().toUpperCase();
-            const shouldSync = newStatus === "LANDED" && syncCheckbox.checked;
+            const shouldSync = bagsDbReady && newStatus === "LANDED" && syncCheckbox.checked;
 
             saveBtn.disabled = true;
             saveBtn.textContent = "Đang xử lý...";

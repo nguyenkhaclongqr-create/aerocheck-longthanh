@@ -1715,6 +1715,49 @@
       gap: 10px;
     }
 
+    .chat-header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .chat-expand-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      color: var(--brand);
+      border-color: var(--border-strong);
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+    }
+
+    .chat-expand-btn:hover {
+      background-color: var(--brand-soft);
+      border-color: var(--brand);
+    }
+
+    @media (max-width: 640px) {
+      .chat-expand-btn {
+        display: none;
+      }
+    }
+
+    @media (min-width: 641px) {
+      .chat-panel {
+        width: min(416px, calc(100vw - 32px));
+        height: min(70vh, calc(100dvh - 160px));
+        max-height: calc(100dvh - 160px);
+        transition: width 220ms var(--ease), height 220ms var(--ease), max-height 220ms var(--ease), box-shadow 220ms var(--ease);
+      }
+
+      .chat-panel.is-expanded {
+        width: min(680px, 90vw);
+        height: min(85vh, calc(100dvh - 150px));
+        max-height: calc(100dvh - 150px);
+      }
+    }
+
     .chat-header-title {
       font-size: 15px;
       font-weight: 800;
@@ -1730,14 +1773,17 @@
     }
 
     .chat-messages {
-      flex: 1;
+      flex: 1 1 0;
+      min-height: 0;
       overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+      overflow-anchor: auto;
       padding: 12px 14px;
       display: flex;
       flex-direction: column;
       gap: 10px;
       background-color: var(--bg-canvas);
-      min-height: 180px;
     }
 
     .chat-bubble {
@@ -1963,6 +2009,20 @@
       .chat-panel {
         right: 24px;
         bottom: 84px;
+        width: min(416px, calc(100vw - 48px));
+        height: min(70vh, 650px);
+        max-height: calc(100dvh - 108px);
+      }
+
+      .chat-panel.is-expanded {
+        width: min(680px, 90vw);
+        height: min(85vh, calc(100dvh - 108px));
+        max-height: calc(100dvh - 108px);
+      }
+
+      .chat-bubble {
+        font-size: 14px;
+        line-height: 1.55;
       }
     }
   </style>
@@ -2562,7 +2622,31 @@
           <div class="chat-header-title">Trợ lý AI AeroCheck</div>
           <div id="chatContextLabel" class="chat-header-sub">Nội địa · Hãng khác (Chung)</div>
         </div>
-        <button type="button" id="chatCloseBtn" class="info-close-btn">Đóng</button>
+        <div class="chat-header-actions">
+          <button
+            type="button"
+            id="chatExpandBtn"
+            class="info-close-btn chat-expand-btn"
+            aria-pressed="false"
+            aria-label="Phóng to khung chat"
+            title="Phóng to khung chat"
+          >
+            <svg id="chatExpandIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 3 21 3 21 9"/>
+              <polyline points="9 21 3 21 3 15"/>
+              <line x1="21" y1="3" x2="14" y2="10"/>
+              <line x1="3" y1="21" x2="10" y2="14"/>
+            </svg>
+            <svg id="chatCollapseIcon" class="hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="4 14 10 14 10 20"/>
+              <polyline points="20 10 14 10 14 4"/>
+              <line x1="14" y1="10" x2="21" y2="3"/>
+              <line x1="3" y1="21" x2="10" y2="14"/>
+            </svg>
+            <span id="chatExpandLabel">Phóng to</span>
+          </button>
+          <button type="button" id="chatCloseBtn" class="info-close-btn">Đóng</button>
+        </div>
       </div>
 
       <div id="chatMessages" class="chat-messages" aria-live="polite">
@@ -4145,6 +4229,10 @@
       // ---------------------------------------------------------------------
       const chatFabBtn = $("chatFabBtn");
       const chatPanel = $("chatPanel");
+      const chatExpandBtn = $("chatExpandBtn");
+      const chatExpandIcon = $("chatExpandIcon");
+      const chatCollapseIcon = $("chatCollapseIcon");
+      const chatExpandLabel = $("chatExpandLabel");
       const chatCloseBtn = $("chatCloseBtn");
       const chatMessages = $("chatMessages");
       const chatQuickQuestions = $("chatQuickQuestions");
@@ -4152,6 +4240,29 @@
       const chatInput = $("chatInput");
       const chatSendBtn = $("chatSendBtn");
       let isSendingChat = false;
+      let isChatExpanded = false;
+
+      function setChatExpanded(expanded) {
+        const wasNearBottom =
+          chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight <= 24;
+        const prevScrollTop = chatMessages.scrollTop;
+
+        isChatExpanded = Boolean(expanded);
+        chatPanel.classList.toggle("is-expanded", isChatExpanded);
+        chatExpandBtn.setAttribute("aria-pressed", String(isChatExpanded));
+        chatExpandLabel.textContent = isChatExpanded ? "Thu nhỏ" : "Phóng to";
+        const ariaText = isChatExpanded ? "Thu nhỏ khung chat" : "Phóng to khung chat";
+        chatExpandBtn.setAttribute("aria-label", ariaText);
+        chatExpandBtn.title = ariaText;
+        chatExpandIcon.classList.toggle("hidden", isChatExpanded);
+        chatCollapseIcon.classList.toggle("hidden", !isChatExpanded);
+
+        const syncScroll = () => {
+          chatMessages.scrollTop = wasNearBottom ? chatMessages.scrollHeight : prevScrollTop;
+        };
+        requestAnimationFrame(syncScroll);
+        chatPanel.addEventListener("transitionend", syncScroll, { once: true });
+      }
 
       function appendChatBubble(text, sender) {
         const bubble = document.createElement("div");
@@ -4174,6 +4285,10 @@
       chatFabBtn.addEventListener("click", () => {
         const isOpen = !chatPanel.classList.contains("hidden");
         setChatOpen(!isOpen);
+      });
+
+      chatExpandBtn.addEventListener("click", () => {
+        setChatExpanded(!isChatExpanded);
       });
 
       chatCloseBtn.addEventListener("click", () => setChatOpen(false));
